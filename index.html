@@ -87,6 +87,7 @@
       <button data-action="nav" data-view="overview" class="hidden shrink-0 text-[15px] font-semibold tracking-tight sm:block">Routine</button>
       <nav id="nav" class="no-scrollbar flex flex-1 items-center gap-0 overflow-x-auto sm:justify-center sm:gap-1"></nav>
       <span id="saved" class="hidden text-xs text-soft transition-opacity duration-500 md:inline">Gespeichert</span>
+      <button id="sync" data-action="settings" class="hidden shrink-0 items-center gap-1.5 rounded-full px-1.5 py-1 text-xs text-soft [&:not(.hidden)]:inline-flex" aria-label="Sync-Status"></button>
       <button data-action="settings" class="icon-btn shrink-0" title="Einstellungen & Backup" aria-label="Einstellungen"></button>
     </div>
   </header>
@@ -170,20 +171,23 @@ function load() {
 }
 
 let savedTimer;
-function save() {
+// silent = true: nur lokal sichern (z. B. Daten kamen aus der Cloud) – kein Upload auslösen
+function save(silent) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    if (silent) return;
     const el = document.getElementById('saved');
     el.style.opacity = 1;
     clearTimeout(savedTimer);
     savedTimer = setTimeout(() => (el.style.opacity = 0), 1400);
+    window.RoutineApp?.onLocalChange?.();
   } catch (err) {
     alert('Speichern fehlgeschlagen: ' + err.message);
   }
 }
 
 let db = load();
-save();
+save(true);
 
 /* ===================== UI-ZUSTAND ===================== */
 const todayIso = () => iso(new Date());
@@ -756,6 +760,7 @@ function closeModal() {
   modal.classList.add('hidden');
   document.body.style.overflow = '';
   modalSubmit = null;
+  window.RoutineApp?.onModalClosed?.();
 }
 modalForm.addEventListener('submit', e => {
   e.preventDefault();
@@ -921,7 +926,22 @@ function openAccountModal(acc) {
 
 function openSettings() {
   const counts = `${db.goals.length} Ziele · ${db.entries.length} Einträge · ${db.accounts.length} Konten · ${db.transactions.length} Buchungen`;
+  const R = window.RoutineApp;
   openModal('Einstellungen', `
+    <div class="rounded-2xl bg-canvas p-4">
+      <div class="flex items-center justify-between gap-3">
+        <div class="text-[15px] font-medium">Cloud-Sync</div>
+        ${R.user ? `<span class="badge bg-pos/10 text-pos">Aktiv</span>` : `<span class="badge bg-black/[0.06] text-mute">Aus</span>`}
+      </div>
+      ${R.user ? `
+        <p class="mt-1 text-sm text-mute">Angemeldet als <span class="font-medium text-ink">${esc(R.user)}</span>. Handy, iPad und Laptop teilen dieselben Daten.</p>
+        <p class="mt-1 text-xs text-soft">Status: <span id="sync-status">${esc(R.sync.msg || SYNC_STATES[R.sync.state]?.[1] || '')}</span></p>
+        <div class="mt-3"><button type="button" data-action="sync-logout" class="btn-ghost">Abmelden</button></div>
+      ` : `
+        <p class="mt-1 text-sm text-mute">Melde dich an, damit deine Daten auf allen Geräten gleich sind. Bestehende Einträge werden dabei übernommen.</p>
+        <div class="mt-3"><button type="button" data-action="sync-login" class="btn-primary">Anmelden</button></div>
+      `}
+    </div>
     ${field('Währung', `<select name="currency" class="input">${['CHF', 'EUR', 'USD'].map(c => `<option ${c === db.settings.currency ? 'selected' : ''}>${c}</option>`).join('')}</select>`)}
     <div class="rounded-2xl bg-canvas p-4">
       <div class="text-[15px] font-medium">Datensicherung</div>
@@ -972,6 +992,12 @@ const actions = {
   settings: () => openSettings(),
   'close-modal': () => closeModal(),
   export: () => exportData(),
+  'sync-login': () => openLoginModal(),
+  'sync-logout': async () => {
+    if (!confirm('Abmelden? Deine Daten bleiben auf diesem Gerät gespeichert, werden aber nicht mehr synchronisiert.')) return;
+    try { await window.RoutineApp.signOut?.(); } catch (e) { alert('Abmelden fehlgeschlagen: ' + e.message); }
+    closeModal();
+  },
   import: () => document.getElementById('import-file').click(),
 
   // Einträge
@@ -1102,12 +1128,211 @@ function render(refocus) {
   if (refocus) document.querySelector(refocus)?.focus();
 }
 
+/* =====================================================================
+   SCHNITTSTELLE FÜR DEN CLOUD-SYNC (wird vom Firebase-Modul unten genutzt)
+   ===================================================================== */
+const SYNC_STATES = {
+  off:     ['', ''],
+  syncing: ['bg-soft animate-pulse', 'Synchronisiere …'],
+  ok:      ['bg-pos', 'Synchronisiert'],
+  offline: ['bg-[#ff9f0a]', 'Offline – wird später synchronisiert'],
+  error:   ['bg-neg', 'Sync-Fehler'],
+};
+window.RoutineApp = {
+  user: null,
+  sync: { state: 'off', msg: '' },
+  getData: () => db,
+  // Daten aus der Cloud übernehmen (lokal sichern, aber keinen Upload auslösen)
+  replaceData(data) { db = migrate(data); save(true); render(); },
+  isEmpty: d => !d.goals.length && !d.entries.length && !d.transactions.length &&
+    d.accounts.length <= 1 && !(Number(d.accounts[0]?.startBalance) || 0),
+  modalOpen: () => !modal.classList.contains('hidden'),
+  setUser(email) { this.user = email; },
+  setSync(state, msg = '') {
+    this.sync = { state, msg };
+    const el = document.getElementById('sync');
+    const [dot, label] = SYNC_STATES[state] || SYNC_STATES.off;
+    el.classList.toggle('hidden', state === 'off');
+    el.title = msg || label;
+    el.innerHTML = `<span class="h-2 w-2 rounded-full ${dot}"></span><span class="hidden lg:inline">${label}</span>`;
+    const box = document.getElementById('sync-status');
+    if (box) box.textContent = msg || label || 'Nicht angemeldet';
+  },
+  // werden vom Sync-Modul gesetzt:
+  onLocalChange: null, onModalClosed: null, signIn: null, signOut: null,
+};
+
+function openLoginModal() {
+  openModal('Cloud-Sync anmelden', `
+    <p class="-mt-1 text-sm text-mute">Melde dich mit dem Konto an, das du in Firebase angelegt hast. Du bleibst auf diesem Gerät dauerhaft angemeldet.</p>
+    ${field('E-Mail', `<input type="email" name="email" class="input" required autocomplete="username" autocapitalize="off">`)}
+    ${field('Passwort', `<input type="password" name="password" class="input" required autocomplete="current-password">`)}
+    <p id="login-err" class="hidden rounded-xl bg-neg/10 px-3 py-2 text-sm text-neg"></p>
+  `, 'Anmelden', d => {
+    const err = document.getElementById('login-err');
+    const btn = modalForm.querySelector('[type=submit]');
+    if (!window.RoutineApp.signIn) { err.textContent = 'Keine Verbindung zum Sync-Dienst. Bitte Internet prüfen.'; err.classList.remove('hidden'); return false; }
+    btn.disabled = true; btn.textContent = 'Anmelden …'; err.classList.add('hidden');
+    window.RoutineApp.signIn(d.email.trim(), d.password)
+      .then(() => closeModal())
+      .catch(e => {
+        const msgs = {
+          'auth/invalid-credential': 'E-Mail oder Passwort ist falsch.',
+          'auth/invalid-email': 'Die E-Mail-Adresse ist ungültig.',
+          'auth/too-many-requests': 'Zu viele Versuche. Bitte kurz warten.',
+          'auth/network-request-failed': 'Keine Internetverbindung.',
+        };
+        err.textContent = msgs[e.code] || ('Anmeldung fehlgeschlagen: ' + (e.code || e.message));
+        err.classList.remove('hidden');
+        btn.disabled = false; btn.textContent = 'Anmelden';
+      });
+    return false;   // Fenster bleibt offen, bis die Anmeldung geklappt hat
+  });
+}
+
 // Statische Icons
 document.querySelector('[data-action="settings"]').innerHTML = icon('sliders', 'h-[18px] w-[18px]');
 document.querySelectorAll('#modal [data-action="close-modal"].icon-btn').forEach(b => (b.innerHTML = icon('close')));
 document.getElementById('saved').style.opacity = 0;
 
 render();
+</script>
+
+<!-- =====================================================================
+     CLOUD-SYNC (Firebase)
+     ---------------------------------------------------------------------
+     Daten liegen in Firestore unter users/{uid} – lesbar nur mit dem
+     eigenen Login (siehe Firestore-Regeln). Lokal wird weiterhin alles im
+     Browser gespeichert, die App funktioniert also auch offline.
+     ===================================================================== -->
+<script type="module">
+const firebaseConfig = {
+  apiKey: 'AIzaSyCM_X2TBPP4zu7CSIvnzaN38omc-0CIwLM',
+  authDomain: 'office-408ff.firebaseapp.com',
+  projectId: 'office-408ff',
+  storageBucket: 'office-408ff.firebasestorage.app',
+  messagingSenderId: '981508000975',
+  appId: '1:981508000975:web:6df3b170594c62fea63bba',
+};
+const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+
+const A = window.RoutineApp;
+const SYNC_KEY = 'routine-app-sync';   // { uid, dirty, remoteAt, first }
+const DEVICE = (() => {
+  let d = localStorage.getItem('routine-app-device');
+  if (!d) { d = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)); localStorage.setItem('routine-app-device', d); }
+  return d;
+})();
+const st = () => { try { return JSON.parse(localStorage.getItem(SYNC_KEY)) || {}; } catch (_) { return {}; } };
+const setSt = patch => localStorage.setItem(SYNC_KEY, JSON.stringify({ ...st(), ...patch }));
+
+let fb = null, user = null, unsub = null, timer = null, seq = 0, pendingRemote = null;
+
+// Vereinigt zwei Datenstände anhand der IDs – bei gleicher ID gewinnt „b“ (lokal)
+function mergeData(a, b) {
+  const out = { ...a, ...b, settings: { ...(a.settings || {}), ...(b.settings || {}) } };
+  // Leeres Standard-„Hauptkonto“ eines Geräts nicht doppelt übernehmen
+  const used = new Set((b.transactions || []).map(t => t.accountId));
+  const bAccounts = (b.accounts || []).filter(x => !((a.accounts || []).length && x.name === 'Hauptkonto' && !Number(x.startBalance) && !used.has(x.id)));
+  for (const k of ['goals', 'entries', 'accounts', 'transactions']) {
+    const map = new Map((a[k] || []).map(x => [x.id, x]));
+    (k === 'accounts' ? bAccounts : (b[k] || [])).forEach(x => map.set(x.id, x));
+    out[k] = [...map.values()];
+  }
+  return out;
+}
+
+function handleErr(e) {
+  console.error('Sync:', e);
+  if (e?.code === 'permission-denied') A.setSync('error', 'Zugriff verweigert – Firestore-Regeln prüfen');
+  else if (e?.code === 'unavailable' || !navigator.onLine) A.setSync('offline');
+  else A.setSync('error', 'Sync-Fehler: ' + (e?.code || e?.message || e));
+}
+
+async function upload() {
+  if (!user || !fb) return;
+  clearTimeout(timer);
+  const mySeq = seq, at = Date.now();
+  A.setSync(navigator.onLine ? 'syncing' : 'offline');
+  try {
+    await fb.fs.setDoc(fb.fs.doc(fb.db, 'users', user.uid), { json: JSON.stringify(A.getData()), updatedAt: at, device: DEVICE });
+    setSt({ remoteAt: at, first: false, ...(mySeq === seq ? { dirty: false } : {}) });
+    if (mySeq === seq) A.setSync('ok');
+  } catch (e) { handleErr(e); }
+}
+
+async function reconcile(remote) {
+  if (A.modalOpen()) { pendingRemote = remote; return; }   // nicht mitten in einer Eingabe überschreiben
+  const s = st();
+  const local = A.getData();
+  if (!remote) return upload();                              // Cloud noch leer → lokale Daten hochladen
+  const remoteData = JSON.parse(remote.json);
+  if (s.first || s.dirty) {
+    // Erste Anmeldung oder ungesicherte lokale Änderungen → zusammenführen statt überschreiben
+    const merged = A.isEmpty(local) ? remoteData : mergeData(remoteData, local);
+    A.replaceData(merged);
+    if (A.isEmpty(local) && !s.dirty) { setSt({ first: false, remoteAt: remote.updatedAt }); A.setSync('ok'); return; }
+    return upload();
+  }
+  A.replaceData(remoteData);
+  setSt({ remoteAt: remote.updatedAt });
+  A.setSync('ok');
+}
+
+async function onUser(u) {
+  user = u;
+  if (unsub) { unsub(); unsub = null; }
+  A.setUser(u ? u.email : null);
+  if (!u) { A.setSync('off'); return; }
+  if (st().uid !== u.uid) setSt({ uid: u.uid, first: true, dirty: false, remoteAt: 0 });
+  A.setSync('syncing');
+  const ref = fb.fs.doc(fb.db, 'users', u.uid);
+  try {
+    const snap = await fb.fs.getDoc(ref);
+    await reconcile(snap.exists() ? snap.data() : null);
+  } catch (e) { handleErr(e); }
+  // Live-Updates von anderen Geräten
+  unsub = fb.fs.onSnapshot(ref, snap => {
+    if (snap.metadata.hasPendingWrites || !snap.exists()) return;
+    const r = snap.data();
+    if (r.device === DEVICE || r.updatedAt === (st().remoteAt || 0)) return;   // eigene/bereits bekannte Version
+    reconcile(r);
+  }, handleErr);
+}
+
+A.onLocalChange = () => {
+  seq++;
+  setSt({ dirty: true });
+  if (!user) return;
+  A.setSync(navigator.onLine ? 'syncing' : 'offline');
+  clearTimeout(timer);
+  timer = setTimeout(upload, 800);
+};
+A.onModalClosed = () => { if (pendingRemote) { const r = pendingRemote; pendingRemote = null; setTimeout(() => reconcile(r), 0); } };
+A.signIn = (email, pw) => fb
+  ? fb.auth.signInWithEmailAndPassword(fb.authInst, email, pw)
+  : Promise.reject({ code: 'auth/network-request-failed' });
+A.signOut = async () => { await fb.auth.signOut(fb.authInst); setSt({ uid: null, first: true }); };
+
+// Beim Verlassen der App sofort hochladen, bei neuer Verbindung nachholen
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && st().dirty) upload(); });
+window.addEventListener('online', () => { if (st().dirty) upload(); else if (user) A.setSync('ok'); });
+window.addEventListener('offline', () => { if (user) A.setSync('offline'); });
+
+async function init() {
+  try {
+    const [app, auth, fs] = await Promise.all([
+      import(SDK + 'firebase-app.js'), import(SDK + 'firebase-auth.js'), import(SDK + 'firebase-firestore.js'),
+    ]);
+    const fbApp = app.initializeApp(firebaseConfig);
+    fb = { auth, fs, authInst: auth.getAuth(fbApp), db: fs.getFirestore(fbApp) };
+    auth.onAuthStateChanged(fb.authInst, onUser);
+  } catch (e) {
+    console.warn('Firebase konnte nicht geladen werden', e);
+    window.addEventListener('online', init, { once: true });
+  }
+}
+init();
 </script>
 </body>
 </html>
