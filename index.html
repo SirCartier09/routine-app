@@ -84,8 +84,9 @@
   <!-- ===================== NAVIGATION ===================== -->
   <header class="glass sticky top-0 z-40 border-b border-black/[0.06]">
     <div class="mx-auto flex h-12 max-w-6xl items-center gap-1 px-2 sm:gap-4 sm:px-4 md:px-6">
-      <button data-action="nav" data-view="overview" class="hidden shrink-0 text-[15px] font-semibold tracking-tight sm:block">Routine</button>
-      <nav id="nav" class="no-scrollbar flex flex-1 items-center gap-0 overflow-x-auto sm:justify-center sm:gap-1"></nav>
+      <button data-action="nav" data-view="overview" class="shrink-0 pl-2 text-[15px] font-semibold tracking-tight sm:pl-0">Routine</button>
+      <div class="flex-1 sm:hidden"></div>
+      <nav id="nav" class="no-scrollbar hidden flex-1 items-center gap-1 overflow-x-auto sm:flex sm:justify-center"></nav>
       <span id="saved" class="hidden text-xs text-soft transition-opacity duration-500 md:inline">Gespeichert</span>
       <button id="sync" data-action="settings" class="hidden shrink-0 items-center gap-1.5 rounded-full px-1.5 py-1 text-xs text-soft [&:not(.hidden)]:inline-flex" aria-label="Sync-Status"></button>
       <button data-action="settings" class="icon-btn shrink-0" title="Einstellungen & Backup" aria-label="Einstellungen"></button>
@@ -94,6 +95,9 @@
 
   <!-- ===================== INHALT ===================== -->
   <main id="view" class="mx-auto max-w-6xl px-4 pb-24 md:px-6"></main>
+
+  <!-- ===================== TAB-LEISTE (nur Handy) ===================== -->
+  <nav id="tabbar" class="glass fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-black/[0.06] pb-[env(safe-area-inset-bottom)] sm:hidden"></nav>
 
   <!-- ===================== MODAL ===================== -->
   <div id="modal" class="fixed inset-0 z-50 hidden">
@@ -121,7 +125,7 @@
    ===================================================================== */
 const STORAGE_KEY = 'routine-app-data';
 const UI_KEY = 'routine-app-ui';
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 const defaults = () => ({
   version: SCHEMA_VERSION,
@@ -133,6 +137,11 @@ const defaults = () => ({
   accounts: [],       // { id, name, startBalance, createdAt }
   transactions: [],   // { id, accountId, type: 'income'|'expense', amount, category, date, note, createdAt }
   finance: { startBalance: 0 },   // veraltet (v1) – wird in ein Konto übernommen
+  // Schule (v3)
+  schoolYears: [],    // { id, name, current, createdAt }
+  grades: [],         // { id, yearId, subject, grade (1–6), weight, label, date, createdAt }
+  notes: [],          // { id, title, body, subject, createdAt, updatedAt }
+  todos: [],          // { id, title, due, subject, done, doneAt, createdAt }
 });
 
 function migrate(d) {
@@ -140,7 +149,7 @@ function migrate(d) {
   const out = { ...base, ...d };
   out.settings = { ...base.settings, ...(d.settings || {}) };
   out.finance = { ...base.finance, ...(d.finance || {}) };
-  for (const k of ['goals', 'entries', 'transactions', 'accounts']) if (!Array.isArray(out[k])) out[k] = [];
+  for (const k of ['goals', 'entries', 'transactions', 'accounts', 'schoolYears', 'grades', 'notes', 'todos']) if (!Array.isArray(out[k])) out[k] = [];
   out.goals.forEach(g => { if (!Array.isArray(g.actions)) g.actions = []; });
   out.entries.forEach(e => {
     if (!Array.isArray(e.doneDates)) e.doneDates = [];
@@ -199,6 +208,8 @@ const ui = Object.assign({
   calSel: null,
   finMonth: null,
   goalFilter: 'active',
+  schoolTab: 'grades',
+  schoolYear: null,
 }, readUi());
 ui.planDate = todayIso();
 ui.calSel = todayIso();
@@ -206,7 +217,7 @@ ui.calMonth = todayIso().slice(0, 7);
 ui.finMonth = todayIso().slice(0, 7);
 
 function readUi() { try { return JSON.parse(localStorage.getItem(UI_KEY)) || {}; } catch (_) { return {}; } }
-function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify({ view: ui.view, planMode: ui.planMode, goalFilter: ui.goalFilter })); } catch (_) {} }
+function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify({ view: ui.view, planMode: ui.planMode, goalFilter: ui.goalFilter, schoolTab: ui.schoolTab, schoolYear: ui.schoolYear })); } catch (_) {} }
 
 /* ===================== HELFER ===================== */
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
@@ -225,6 +236,10 @@ function isoWeek(d) {
 }
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const parseAmount = v => { const n = parseFloat(String(v).replace(/['\s’]/g, '').replace(',', '.')); return isFinite(n) ? n : NaN; };
+
+const CURRENCIES = [['CHF', 'CHF – Schweizer Franken'], ['EUR', 'EUR – Euro'], ['USD', 'USD – US-Dollar'], ['GBP', 'GBP – Britisches Pfund']];
+const currencyOptions = (short = false) => CURRENCIES
+  .map(([c, l]) => `<option value="${c}" ${c === db.settings.currency ? 'selected' : ''}>${short ? c : l}</option>`).join('');
 
 const fmt = {
   long: d => d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
@@ -256,6 +271,11 @@ const PATHS = {
   arrowDown: 'M12 5v14M6 13l6 6 6-6',
   clock: 'M12 7v5l3 2M12 21a9 9 0 100-18 9 9 0 000 18z',
   repeat: 'M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3',
+  home: 'M3 11l9-8 9 8M5 9.5V20h5v-6h4v6h5V9.5',
+  list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  school: 'M2 9l10-5 10 5-10 5zM6 11v5c3 2.5 9 2.5 12 0v-5M22 9v6',
+  wallet: 'M3 7h18v13H3zM6 7l2-3h8l2 3M16 13.5h2',
 };
 const icon = (name, cls = 'h-4 w-4', sw = 1.8) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" class="${cls}" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`;
@@ -673,6 +693,11 @@ function viewFinance() {
 
   return `
   ${pageHeader('Finanzen.', 'Konten, Einnahmen und Ausgaben.', `
+    <label class="relative inline-flex items-center" title="Währung ändern">
+      <span class="sr-only">Währung</span>
+      <select data-change="currency" class="btn-ghost cursor-pointer appearance-none !pr-8 outline-none">${currencyOptions(true)}</select>
+      <span class="pointer-events-none absolute right-3 text-mute">${icon('arrowDown', 'h-3 w-3', 2.2)}</span>
+    </label>
     <button data-action="new-tx" data-type="income" class="btn-ghost">${icon('arrowDown')} Einnahme</button>
     <button data-action="new-tx" data-type="expense" class="btn-primary">${icon('arrowUp')} Ausgabe</button>`)}
 
@@ -740,6 +765,265 @@ function viewFinance() {
 /* =====================================================================
    MODALE / FORMULARE
    ===================================================================== */
+/* =====================================================================
+   ANSICHT: SCHULE (Noten · Notizen · To-dos)
+   ===================================================================== */
+function schoolYear() {
+  const ys = db.schoolYears;
+  if (!ys.length) return null;
+  return ys.find(y => y.id === ui.schoolYear) || ys.find(y => y.current) || ys[ys.length - 1];
+}
+const weightOf = g => Number(g.weight) > 0 ? Number(g.weight) : 1;
+function gradeAvg(list) {
+  const w = list.reduce((s, g) => s + weightOf(g), 0);
+  return w ? list.reduce((s, g) => s + Number(g.grade) * weightOf(g), 0) / w : null;
+}
+const fmtAvg = n => n == null ? '–' : n.toFixed(2);
+const fmtGrade = n => String(Number(n));
+const gradeTone = n => n == null ? 'text-soft' : n < 4 ? 'text-neg' : n >= 5 ? 'text-pos' : 'text-ink';
+const allSubjects = () => [...new Set([...db.grades, ...db.notes, ...db.todos].map(x => x.subject).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
+const subjectList = () => `<datalist id="subj-list">${allSubjects().map(s => `<option value="${esc(s)}">`).join('')}</datalist>`;
+
+function subjectsOf(yearId) {
+  const map = {};
+  db.grades.filter(g => g.yearId === yearId).forEach(g => (map[g.subject] ||= []).push(g));
+  return Object.entries(map)
+    .sort((a, b) => a[0].localeCompare(b[0], 'de'))
+    .map(([name, grades]) => ({
+      name,
+      grades: grades.sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.createdAt - b.createdAt),
+      avg: gradeAvg(grades),
+    }));
+}
+
+function viewSchool() {
+  const tab = ui.schoolTab || 'grades';
+  const y = schoolYear();
+  const btn = {
+    grades: y ? `<button data-action="new-grade" class="btn-primary">${icon('plus')} Note</button>` : '',
+    notes: `<button data-action="new-note" class="btn-primary">${icon('plus')} Notiz</button>`,
+    todos: `<button data-action="new-todo" class="btn-primary">${icon('plus')} Aufgabe</button>`,
+  }[tab];
+  return `
+  ${pageHeader('Schule.', 'Noten, Notizen und Aufgaben.', btn)}
+  <div class="mb-6 overflow-x-auto no-scrollbar">${segmented([['grades', 'Noten'], ['notes', 'Notizen'], ['todos', 'To-dos']], tab, 'school-tab')}</div>
+  ${tab === 'grades' ? viewGrades(y) : tab === 'notes' ? viewNotes() : viewTodos()}`;
+}
+
+function viewGrades(y) {
+  if (!y) return empty('Lege dein erstes Schuljahr an, um Noten einzutragen.', `<button data-action="new-year" class="btn-primary">${icon('plus')} Schuljahr anlegen</button>`);
+  const subs = subjectsOf(y.id);
+  const avgs = subs.map(s => s.avg).filter(v => v != null);
+  const total = avgs.length ? avgs.reduce((a, b) => a + b, 0) / avgs.length : null;
+  const count = subs.reduce((s, x) => s + x.grades.length, 0);
+  return `
+  <div class="mb-5 flex flex-wrap items-center gap-2">
+    <label class="relative inline-flex items-center">
+      <span class="sr-only">Schuljahr</span>
+      <select data-change="school-year" class="btn-ghost cursor-pointer appearance-none !pr-8 outline-none">
+        ${db.schoolYears.map(x => `<option value="${x.id}" ${x.id === y.id ? 'selected' : ''}>${esc(x.name)}${x.current ? ' (aktuell)' : ''}</option>`).join('')}
+      </select>
+      <span class="pointer-events-none absolute right-3 text-mute">${icon('arrowDown', 'h-3 w-3', 2.2)}</span>
+    </label>
+    <button data-action="edit-year" data-id="${y.id}" class="icon-btn" title="Schuljahr bearbeiten">${icon('edit')}</button>
+    <button data-action="del-year" data-id="${y.id}" class="icon-btn hover:!text-neg" title="Schuljahr löschen">${icon('trash')}</button>
+    <button data-action="new-year" class="btn-link ml-auto">${icon('plus', 'h-3.5 w-3.5', 2)} Schuljahr hinzufügen</button>
+  </div>
+
+  <div class="grid gap-5 md:grid-cols-3">
+    <div class="card !bg-ink text-white">
+      <div class="text-xs font-semibold uppercase tracking-[0.08em] text-white/50">Gesamtschnitt</div>
+      <div class="mt-2 text-5xl font-semibold tracking-tight">${fmtAvg(total)}</div>
+      <div class="mt-2 text-sm text-white/50">Durchschnitt aller Fächer · ${esc(y.name)}</div>
+    </div>
+    <div class="card"><div class="eyebrow">Fächer</div><div class="mt-2 text-4xl font-semibold tracking-tight">${subs.length}</div></div>
+    <div class="card"><div class="eyebrow">Noten</div><div class="mt-2 text-4xl font-semibold tracking-tight">${count}</div></div>
+  </div>
+
+  ${subs.length
+    ? `<div class="mt-5 grid gap-5 md:grid-cols-2">${subs.map(subjectCard).join('')}</div>`
+    : `<div class="mt-5">${empty('Noch keine Noten in diesem Schuljahr.', `<button data-action="new-grade" class="btn-primary">${icon('plus')} Erste Note eintragen</button>`)}</div>`}`;
+}
+
+function subjectCard(s) {
+  return `
+  <div class="card">
+    <div class="flex items-start justify-between gap-3">
+      <div class="min-w-0">
+        <div class="eyebrow">Fach</div>
+        <h3 class="mt-1 break-words text-xl font-semibold tracking-tight">${esc(s.name)}</h3>
+      </div>
+      <div class="shrink-0 text-right">
+        <div class="text-3xl font-semibold tracking-tight ${gradeTone(s.avg)}">${fmtAvg(s.avg)}</div>
+        <div class="text-xs text-soft">Schnitt</div>
+      </div>
+    </div>
+    <ul class="mt-4 divide-y divide-black/[0.06]">
+      ${s.grades.map(g => `
+        <li class="group flex items-center gap-3 py-2.5">
+          <div class="min-w-0 flex-1">
+            <div class="truncate text-[15px]">${esc(g.label || 'Note')}</div>
+            <div class="text-[13px] text-soft">${g.date ? fmt.short(fromIso(g.date)) : ''}${weightOf(g) !== 1 ? ` · Gewichtung ${weightOf(g)}` : ''}</div>
+          </div>
+          <div class="flex shrink-0 gap-0.5 md:opacity-0 md:group-hover:opacity-100">
+            <button data-action="edit-grade" data-id="${g.id}" class="icon-btn !h-7 !w-7" aria-label="Bearbeiten">${icon('edit', 'h-3.5 w-3.5')}</button>
+            <button data-action="del-grade" data-id="${g.id}" class="icon-btn !h-7 !w-7 hover:!text-neg" aria-label="Löschen">${icon('trash', 'h-3.5 w-3.5')}</button>
+          </div>
+          <span class="w-12 shrink-0 text-right text-lg font-semibold ${gradeTone(Number(g.grade))}">${fmtGrade(g.grade)}</span>
+        </li>`).join('')}
+    </ul>
+    <button data-action="new-grade" data-subject="${esc(s.name)}" class="btn-link mt-3">${icon('plus', 'h-3.5 w-3.5', 2)} Note hinzufügen</button>
+  </div>`;
+}
+
+function viewNotes() {
+  const list = [...db.notes].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  if (!list.length) return empty('Noch keine Notizen.', `<button data-action="new-note" class="btn-primary">${icon('plus')} Notiz anlegen</button>`);
+  return `
+  <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+    ${list.map(n => `
+      <article data-action="edit-note" data-id="${n.id}" class="card group flex cursor-pointer flex-col transition hover:-translate-y-0.5">
+        <div class="flex items-start justify-between gap-2">
+          <h3 class="min-w-0 break-words text-lg font-semibold tracking-tight">${esc(n.title || 'Ohne Titel')}</h3>
+          <button data-action="del-note" data-id="${n.id}" class="icon-btn -mr-2 -mt-1 shrink-0 hover:!text-neg md:opacity-0 md:group-hover:opacity-100" aria-label="Löschen">${icon('trash')}</button>
+        </div>
+        ${n.body ? `<p class="mt-2 line-clamp-6 whitespace-pre-line break-words text-[15px] leading-relaxed text-mute">${esc(n.body)}</p>` : ''}
+        <div class="mt-auto flex flex-wrap items-center gap-2 pt-4 text-xs text-soft">
+          ${n.subject ? `<span class="badge bg-accent/10 text-accent">${esc(n.subject)}</span>` : ''}
+          <span>${fmt.short(new Date(n.updatedAt || n.createdAt))}</span>
+        </div>
+      </article>`).join('')}
+  </div>`;
+}
+
+function todoRow(t) {
+  const overdue = !t.done && t.due && t.due < todayIso();
+  const meta = t.done ? [] : [
+    t.due ? `<span class="${overdue ? 'text-neg' : ''}">${fmt.short(fromIso(t.due))} · ${daysLeft(t.due)}</span>` : '',
+    t.subject ? esc(t.subject) : '',
+  ].filter(Boolean);
+  return `
+  <li class="group flex items-start gap-3 py-3.5">
+    <button data-action="toggle-todo" data-id="${t.id}" class="check ${t.done ? 'on' : ''}" aria-label="Erledigt">${icon('check', 'h-3 w-3', 3)}</button>
+    <div class="min-w-0 flex-1">
+      <div class="break-words text-[15px] font-medium leading-snug ${t.done ? 'text-soft line-through' : ''}">${esc(t.title)}</div>
+      ${meta.length ? `<div class="mt-0.5 text-[13px] text-soft">${meta.join(' · ')}</div>` : ''}
+    </div>
+    <div class="flex shrink-0 gap-0.5 md:opacity-0 md:group-hover:opacity-100">
+      <button data-action="edit-todo" data-id="${t.id}" class="icon-btn" aria-label="Bearbeiten">${icon('edit')}</button>
+      <button data-action="del-todo" data-id="${t.id}" class="icon-btn hover:!text-neg" aria-label="Löschen">${icon('trash')}</button>
+    </div>
+  </li>`;
+}
+
+function viewTodos() {
+  const open = db.todos.filter(t => !t.done).sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || a.createdAt - b.createdAt);
+  const done = db.todos.filter(t => t.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+  return `
+  <div class="grid gap-5 lg:grid-cols-3">
+    <div class="card lg:col-span-2">
+      <div class="flex items-baseline justify-between">
+        <h2 class="h-card">Offen</h2>
+        <span class="text-sm text-soft">${open.length}</span>
+      </div>
+      ${open.length ? `<ul class="mt-2 divide-y divide-black/[0.06]">${open.map(todoRow).join('')}</ul>`
+        : `<p class="py-6 text-[15px] text-mute">${done.length ? 'Alles erledigt.' : 'Noch keine Aufgaben.'}</p>`}
+      ${done.length ? `
+        <div class="eyebrow mt-6">Erledigt · ${done.length}</div>
+        <ul class="mt-1 divide-y divide-black/[0.06]">${done.map(todoRow).join('')}</ul>` : ''}
+    </div>
+    <div class="card h-fit">
+      <div class="h-card">Schnell eintragen</div>
+      <form data-form="quick-todo" class="mt-4 space-y-3">
+        <input name="title" class="input" placeholder="Was ist zu tun?" required>
+        <div><label class="label">Fällig am <span class="text-soft">(optional)</span></label><input type="date" name="due" class="input"></div>
+        <div><label class="label">Fach <span class="text-soft">(optional)</span></label><input name="subject" class="input" list="subj-list">${subjectList()}</div>
+        <button class="btn-primary w-full !py-2.5">${icon('plus')} Hinzufügen</button>
+      </form>
+    </div>
+  </div>`;
+}
+
+/* ---------- Schule: Formulare ---------- */
+function openYearModal(year) {
+  openModal(year ? 'Schuljahr bearbeiten' : 'Neues Schuljahr', `
+    ${field('Bezeichnung', `<input name="name" class="input" required value="${esc(year ? year.name : '')}" placeholder="z. B. 2026/27 oder 3. Klasse">`)}
+    <label class="flex cursor-pointer items-center gap-3 rounded-xl bg-canvas px-4 py-3">
+      <input type="checkbox" name="current" class="h-4 w-4 accent-[#0071e3]" ${!year || year.current ? 'checked' : ''}>
+      <span class="text-[15px]">Aktuelles Schuljahr</span>
+    </label>
+    <p class="text-xs text-soft">Du kannst beliebig viele vergangene und zukünftige Schuljahre anlegen.</p>
+  `, year ? 'Speichern' : 'Anlegen', d => {
+    const name = d.name.trim(); if (!name) return false;
+    const current = !!d.current;
+    if (current) db.schoolYears.forEach(y => (y.current = false));
+    if (year) Object.assign(year, { name, current });
+    else {
+      const y = { id: uid(), name, current, createdAt: Date.now() };
+      db.schoolYears.push(y);
+      ui.schoolYear = y.id;
+    }
+    commit();
+  });
+}
+
+function openGradeModal(grade, subject) {
+  const y = schoolYear();
+  const g = grade || { subject: subject || '', grade: '', weight: 1, label: '', date: todayIso(), yearId: y.id };
+  openModal(grade ? 'Note bearbeiten' : 'Neue Note', `
+    ${field('Fach', `<input name="subject" class="input" list="subj-list" required value="${esc(g.subject)}" placeholder="z. B. Mathematik">${subjectList()}`)}
+    <div class="grid grid-cols-2 gap-3">
+      ${field('Note (1–6)', `<input name="grade" class="input text-lg font-medium" inputmode="decimal" required value="${g.grade === '' ? '' : fmtGrade(g.grade)}" placeholder="z. B. 5.5">`)}
+      ${field('Gewichtung', `<input name="weight" class="input" inputmode="decimal" value="${weightOf(g)}">`)}
+    </div>
+    ${field('Bezeichnung <span class="text-soft">(optional)</span>', `<input name="label" class="input" value="${esc(g.label)}" placeholder="z. B. Prüfung Kapitel 3">`)}
+    <div class="grid grid-cols-2 gap-3">
+      ${field('Datum', `<input type="date" name="date" class="input" value="${g.date || ''}">`)}
+      ${field('Schuljahr', `<select name="yearId" class="input">${db.schoolYears.map(x => `<option value="${x.id}" ${x.id === g.yearId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`)}
+    </div>
+  `, grade ? 'Speichern' : 'Hinzufügen', d => {
+    const subject = d.subject.trim(); if (!subject) return false;
+    const value = parseAmount(d.grade);
+    if (!(value >= 1 && value <= 6)) { alert('Bitte eine Note zwischen 1 und 6 eingeben.'); return false; }
+    const w = parseAmount(d.weight);
+    const vals = { subject, grade: value, weight: w > 0 ? w : 1, label: d.label.trim(), date: d.date, yearId: d.yearId };
+    if (grade) Object.assign(grade, vals);
+    else db.grades.push({ id: uid(), createdAt: Date.now(), ...vals });
+    ui.schoolYear = d.yearId;
+    commit();
+  });
+}
+
+function openNoteModal(note) {
+  const n = note || { title: '', body: '', subject: '' };
+  openModal(note ? 'Notiz bearbeiten' : 'Neue Notiz', `
+    ${field('Titel', `<input name="title" class="input" value="${esc(n.title)}" placeholder="Worum geht es?">`)}
+    ${field('Fach <span class="text-soft">(optional)</span>', `<input name="subject" class="input" list="subj-list" value="${esc(n.subject)}">${subjectList()}`)}
+    ${field('Notiz', `<textarea name="body" rows="9" class="input resize-y leading-relaxed">${esc(n.body)}</textarea>`)}
+  `, note ? 'Speichern' : 'Anlegen', d => {
+    const vals = { title: d.title.trim(), body: d.body.trim(), subject: d.subject.trim() };
+    if (!vals.title && !vals.body) return false;
+    if (note) Object.assign(note, vals, { updatedAt: Date.now() });
+    else db.notes.push({ id: uid(), createdAt: Date.now(), updatedAt: Date.now(), ...vals });
+    commit();
+  });
+}
+
+function openTodoModal(todo) {
+  const t = todo || { title: '', due: '', subject: '' };
+  openModal(todo ? 'Aufgabe bearbeiten' : 'Neue Aufgabe', `
+    ${field('Aufgabe', `<input name="title" class="input" required value="${esc(t.title)}" placeholder="z. B. Vortrag vorbereiten">`)}
+    ${field('Fällig am <span class="text-soft">(optional)</span>', `<input type="date" name="due" class="input" value="${t.due || ''}">`)}
+    ${field('Fach <span class="text-soft">(optional)</span>', `<input name="subject" class="input" list="subj-list" value="${esc(t.subject)}">${subjectList()}`)}
+  `, todo ? 'Speichern' : 'Hinzufügen', d => {
+    const title = d.title.trim(); if (!title) return false;
+    const vals = { title, due: d.due, subject: d.subject.trim() };
+    if (todo) Object.assign(todo, vals);
+    else db.todos.push({ id: uid(), done: false, createdAt: Date.now(), ...vals });
+    commit();
+  });
+}
+
 let modalSubmit = null;
 const modal = document.getElementById('modal');
 const modalForm = document.getElementById('modal-form');
@@ -942,7 +1226,7 @@ function openSettings() {
         <div class="mt-3"><button type="button" data-action="sync-login" class="btn-primary">Anmelden</button></div>
       `}
     </div>
-    ${field('Währung', `<select name="currency" class="input">${['CHF', 'EUR', 'USD'].map(c => `<option ${c === db.settings.currency ? 'selected' : ''}>${c}</option>`).join('')}</select>`)}
+    ${field('Währung', `<select name="currency" class="input">${currencyOptions()}</select>`)}
     <div class="rounded-2xl bg-canvas p-4">
       <div class="text-[15px] font-medium">Datensicherung</div>
       <p class="mt-1 text-sm text-mute">Alle Daten werden automatisch in diesem Browser gespeichert und bleiben bei Code-Updates erhalten. Für zusätzliche Sicherheit kannst du ein Backup als Datei speichern.</p>
@@ -1058,6 +1342,30 @@ const actions = {
   'fin-prev': () => { ui.finMonth = shiftMonth(ui.finMonth, -1); render(); },
   'fin-next': () => { ui.finMonth = shiftMonth(ui.finMonth, 1); render(); },
   'fin-today': () => { ui.finMonth = todayIso().slice(0, 7); render(); },
+  // Schule
+  'school-tab': d => { ui.schoolTab = d.val; render(); },
+  'new-year': () => openYearModal(null),
+  'edit-year': d => { const y = db.schoolYears.find(x => x.id === d.id); if (y) openYearModal(y); },
+  'del-year': d => {
+    const y = db.schoolYears.find(x => x.id === d.id); if (!y) return;
+    const n = db.grades.filter(g => g.yearId === y.id).length;
+    if (!confirm(`Schuljahr „${y.name}“ löschen?${n ? `\n\n${n} Note${n === 1 ? '' : 'n'} dieses Jahres werden ebenfalls gelöscht.` : ''}`)) return;
+    db.schoolYears = db.schoolYears.filter(x => x !== y);
+    db.grades = db.grades.filter(g => g.yearId !== y.id);
+    ui.schoolYear = null;
+    commit();
+  },
+  'new-grade': d => openGradeModal(null, d.subject),
+  'edit-grade': d => { const g = db.grades.find(x => x.id === d.id); if (g) openGradeModal(g); },
+  'del-grade': d => { const g = db.grades.find(x => x.id === d.id); if (g && confirm(`Note ${fmtGrade(g.grade)} in ${g.subject} löschen?`)) { db.grades = db.grades.filter(x => x !== g); commit(); } },
+  'new-note': () => openNoteModal(null),
+  'edit-note': d => { const n = db.notes.find(x => x.id === d.id); if (n) openNoteModal(n); },
+  'del-note': d => { const n = db.notes.find(x => x.id === d.id); if (n && confirm(`Notiz „${n.title || 'Ohne Titel'}“ löschen?`)) { db.notes = db.notes.filter(x => x !== n); commit(); } },
+  'new-todo': () => openTodoModal(null),
+  'edit-todo': d => { const t = db.todos.find(x => x.id === d.id); if (t) openTodoModal(t); },
+  'del-todo': d => { const t = db.todos.find(x => x.id === d.id); if (t && confirm(`„${t.title}“ löschen?`)) { db.todos = db.todos.filter(x => x !== t); commit(); } },
+  'toggle-todo': d => { const t = db.todos.find(x => x.id === d.id); if (t) { t.done = !t.done; t.doneAt = t.done ? Date.now() : null; commit(); } },
+
   'new-account': () => openAccountModal(null),
   'edit-account': d => { const a = db.accounts.find(x => x.id === d.id); if (a) openAccountModal(a); },
   'del-account': d => {
@@ -1083,6 +1391,11 @@ const inlineForms = {
     db.entries.push({ id: uid(), title, date: d.date, time: d.time, endTime: d.time ? d.endTime : '', note: '', done: false, createdAt: Date.now() });
     commit('[data-form="quick-entry"] input[name="title"]');
   },
+  'quick-todo': d => {
+    const title = d.title.trim(); if (!title) return;
+    db.todos.push({ id: uid(), title, due: d.due, subject: d.subject.trim(), done: false, createdAt: Date.now() });
+    commit('[data-form="quick-todo"] input[name="title"]');
+  },
 };
 
 document.addEventListener('click', e => {
@@ -1098,7 +1411,10 @@ document.addEventListener('submit', e => {
   inlineForms[f.dataset.form]?.(Object.fromEntries(new FormData(f)), f);
 });
 document.addEventListener('change', e => {
-  if (e.target.dataset.change === 'plan-date' && e.target.value) { ui.planDate = e.target.value; render(); }
+  const ch = e.target.dataset.change, v = e.target.value;
+  if (ch === 'plan-date' && v) { ui.planDate = v; render(); }
+  if (ch === 'currency' && v) { db.settings.currency = v; commit(); }
+  if (ch === 'school-year' && v) { ui.schoolYear = v; render(); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal(); });
 
@@ -1106,11 +1422,12 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !modal.cla
    RENDERING
    ===================================================================== */
 const VIEWS = {
-  overview: ['Übersicht', viewOverview],
-  goals: ['Ziele', viewGoals],
-  plan: ['Planer', viewPlan],
-  calendar: ['Kalender', viewCalendar],
-  finance: ['Finanzen', viewFinance],
+  overview: ['Übersicht', viewOverview, 'home'],
+  goals: ['Ziele', viewGoals, 'flag'],
+  plan: ['Planer', viewPlan, 'list'],
+  calendar: ['Kalender', viewCalendar, 'calendar'],
+  school: ['Schule', viewSchool, 'school'],
+  finance: ['Finanzen', viewFinance, 'wallet'],
 };
 
 function commit(refocus) { save(); render(refocus); }
@@ -1120,6 +1437,8 @@ function render(refocus) {
   saveUi();
   document.getElementById('nav').innerHTML = Object.entries(VIEWS)
     .map(([k, [label]]) => `<button data-action="nav" data-view="${k}" class="nav-link ${k === ui.view ? 'on' : ''}">${label}</button>`).join('');
+  document.getElementById('tabbar').innerHTML = Object.entries(VIEWS)
+    .map(([k, [label, , ic]]) => `<button data-action="nav" data-view="${k}" class="flex flex-col items-center gap-0.5 pb-1.5 pt-2 text-[10px] font-medium transition ${k === ui.view ? 'text-accent' : 'text-soft'}">${icon(ic, 'h-[22px] w-[22px]', k === ui.view ? 2.1 : 1.7)}<span>${label}</span></button>`).join('');
   const y = window.scrollY;
   const animate = render.last !== ui.view;   // nur beim Bereichswechsel animieren
   render.last = ui.view;
@@ -1145,6 +1464,7 @@ window.RoutineApp = {
   // Daten aus der Cloud übernehmen (lokal sichern, aber keinen Upload auslösen)
   replaceData(data) { db = migrate(data); save(true); render(); },
   isEmpty: d => !d.goals.length && !d.entries.length && !d.transactions.length &&
+    !d.schoolYears.length && !d.notes.length && !d.todos.length &&
     d.accounts.length <= 1 && !(Number(d.accounts[0]?.startBalance) || 0),
   modalOpen: () => !modal.classList.contains('hidden'),
   setUser(email) { this.user = email; },
@@ -1234,7 +1554,7 @@ function mergeData(a, b) {
   // Leeres Standard-„Hauptkonto“ eines Geräts nicht doppelt übernehmen
   const used = new Set((b.transactions || []).map(t => t.accountId));
   const bAccounts = (b.accounts || []).filter(x => !((a.accounts || []).length && x.name === 'Hauptkonto' && !Number(x.startBalance) && !used.has(x.id)));
-  for (const k of ['goals', 'entries', 'accounts', 'transactions']) {
+  for (const k of ['goals', 'entries', 'accounts', 'transactions', 'schoolYears', 'grades', 'notes', 'todos']) {
     const map = new Map((a[k] || []).map(x => [x.id, x]));
     (k === 'accounts' ? bAccounts : (b[k] || [])).forEach(x => map.set(x.id, x));
     out[k] = [...map.values()];
