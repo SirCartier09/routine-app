@@ -9,16 +9,25 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Routine">
-  <meta name="theme-color" content="#fbfbfd">
+  <meta id="meta-theme" name="theme-color" content="#fbfbfd">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="icon" type="image/png" href="icon-512.png">
 
+  <!-- Design früh setzen, damit es beim Start nicht kurz hell aufblitzt -->
+  <script>
+    try {
+      const t = (JSON.parse(localStorage.getItem('routine-app-data')) || {}).settings?.theme;
+      if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+    } catch (_) {}
+  </script>
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <script src="https://cdn.tailwindcss.com/3.4.16"></script>
   <script>
+    const tv = n => `rgb(var(--${n}) / <alpha-value>)`;
     tailwind.config = {
       theme: {
         extend: {
@@ -26,16 +35,12 @@
             sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', '"SF Pro Text"', 'Inter', '"Segoe UI"', 'Helvetica', 'Arial', 'sans-serif'],
           },
           colors: {
-            ink: '#1d1d1f',
-            mute: '#6e6e73',
-            soft: '#86868b',
-            canvas: '#f5f5f7',
-            accent: '#0071e3',
-            'accent-hover': '#0077ed',
-            pos: '#1a8f3c',
-            neg: '#d70015',
+            ink: tv('ink'), mute: tv('mute'), soft: tv('soft'), canvas: tv('canvas'),
+            surface: tv('surface'), hero: tv('hero'), black: tv('black'),
+            accent: tv('accent'), pos: tv('pos'), neg: tv('neg'), warn: tv('warn'),
+            violet: tv('violet'), pink: tv('pink'), teal: tv('teal'),
           },
-          letterSpacing: { tightest: '-0.03em' },
+          letterSpacing: { tightest: '-0.035em' },
         },
       },
     };
@@ -43,39 +48,115 @@
 
   <style type="text/tailwindcss">
     @layer components {
-      .card        { @apply rounded-3xl bg-white p-6 md:p-7 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_rgba(0,0,0,0.04)]; }
-      .eyebrow     { @apply text-xs font-semibold uppercase tracking-[0.08em] text-soft; }
-      .h-page      { @apply text-4xl md:text-6xl font-semibold tracking-tightest text-ink; }
+      .card        { @apply rounded-3xl bg-surface p-6 md:p-7 ring-1 ring-black/[0.05] shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_-14px_rgba(0,0,0,0.10)]; }
+      .tile        { @apply rounded-2xl bg-black/[0.035] p-4; }
+      .eyebrow     { @apply text-[11px] font-semibold uppercase tracking-[0.1em] text-soft; }
+      .h-page      { @apply bg-gradient-to-br from-ink via-ink to-ink/50 bg-clip-text pb-1 text-[2.6rem] font-bold leading-[1.05] tracking-tightest text-transparent md:text-7xl; }
       .h-card      { @apply text-xl font-semibold tracking-tight text-ink; }
-      .btn         { @apply inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition active:scale-[0.98] disabled:opacity-40; }
-      .btn-primary { @apply btn bg-accent text-white hover:bg-accent-hover; }
-      .btn-dark    { @apply btn bg-ink text-white hover:bg-black; }
-      .btn-ghost   { @apply btn bg-black/[0.05] text-ink hover:bg-black/[0.08]; }
+      .btn         { @apply inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition active:scale-[0.97] disabled:opacity-40; }
+      .btn-primary { @apply btn bg-accent text-white shadow-[0_6px_20px_-6px_rgb(var(--accent)/0.6)] hover:brightness-110; }
+      .btn-dark    { @apply btn bg-hero text-white hover:opacity-90; }
+      .btn-ghost   { @apply btn bg-black/[0.06] text-ink hover:bg-black/[0.1]; }
       .btn-link    { @apply inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline; }
-      .icon-btn    { @apply inline-flex h-8 w-8 items-center justify-center rounded-full text-soft transition hover:bg-black/[0.05] hover:text-ink; }
-      .input       { @apply w-full rounded-xl border border-black/10 bg-white px-3.5 py-2.5 text-[16px] md:text-[15px] text-ink outline-none transition placeholder:text-soft focus:border-accent focus:ring-4 focus:ring-accent/15; }
+      .icon-btn    { @apply inline-flex h-8 w-8 items-center justify-center rounded-full text-soft transition hover:bg-black/[0.06] hover:text-ink; }
+      .input       { @apply w-full rounded-xl border border-black/10 bg-surface px-3.5 py-2.5 text-[16px] text-ink outline-none transition placeholder:text-soft focus:border-accent focus:ring-4 focus:ring-accent/15 md:text-[15px]; }
       .label       { @apply mb-1.5 block text-[13px] font-medium text-mute; }
       .check       { @apply mt-0.5 inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-black/20 text-transparent transition hover:border-accent; }
-      .check.on    { @apply border-accent bg-accent text-white; }
-      .badge       { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium; }
-      .nav-link    { @apply whitespace-nowrap rounded-full px-2 py-1.5 text-[13px] text-ink/80 transition hover:text-ink sm:px-3; }
-      .nav-link.on { @apply bg-black/[0.06] font-medium text-ink; }
-      .progress    { @apply h-1.5 w-full overflow-hidden rounded-full bg-black/[0.06]; }
-      .progress > span { @apply block h-full rounded-full bg-accent transition-all duration-500; }
+      .check.on    { @apply border-accent bg-accent text-white shadow-[0_0_0_4px_rgb(var(--accent)/0.12)]; }
+      .badge       { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium; }
+      .nav-link    { @apply whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] text-ink/70 transition hover:text-ink; }
+      .nav-link.on { @apply bg-black/[0.07] font-medium text-ink; }
+      .progress    { @apply h-1.5 w-full overflow-hidden rounded-full bg-black/[0.07]; }
+      .progress > span { @apply block h-full rounded-full bg-gradient-to-r from-accent to-violet transition-all duration-700; }
     }
   </style>
+
   <style>
+    /* ---------- Farbsystem (Hell / Dunkel) ---------- */
+    :root {
+      --ink: 29 29 31; --mute: 110 110 115; --soft: 134 134 139; --canvas: 245 245 247;
+      --surface: 255 255 255; --hero: 18 18 20; --black: 0 0 0; --glass: 251 251 253;
+      --accent: 0 113 227; --pos: 36 138 61; --neg: 215 0 21; --warn: 255 149 0;
+      --violet: 94 92 230; --pink: 255 45 85; --teal: 48 176 199;
+      color-scheme: light;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --ink: 245 245 247; --mute: 161 161 166; --soft: 110 110 115; --canvas: 0 0 0;
+        --surface: 22 22 24; --hero: 30 30 34; --black: 255 255 255; --glass: 14 14 16;
+        --accent: 41 151 255; --pos: 48 209 88; --neg: 255 69 58; --warn: 255 159 10;
+        --violet: 125 122 255; --pink: 255 55 95; --teal: 100 210 255;
+        color-scheme: dark;
+      }
+    }
+    :root[data-theme="dark"] {
+      --ink: 245 245 247; --mute: 161 161 166; --soft: 110 110 115; --canvas: 0 0 0;
+      --surface: 22 22 24; --hero: 30 30 34; --black: 255 255 255; --glass: 14 14 16;
+      --accent: 41 151 255; --pos: 48 209 88; --neg: 255 69 58; --warn: 255 159 10;
+      --violet: 125 122 255; --pink: 255 55 95; --teal: 100 210 255;
+      color-scheme: dark;
+    }
+
     body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; -webkit-tap-highlight-color: transparent; }
     header.glass { padding-top: env(safe-area-inset-top); }
-    main { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
-    .glass { background: rgba(251,251,253,0.8); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); }
+    main { padding-bottom: calc(7rem + env(safe-area-inset-bottom)); }
+    .glass { background: rgb(var(--glass) / 0.72); backdrop-filter: saturate(180%) blur(22px); -webkit-backdrop-filter: saturate(180%) blur(22px); }
+    .num { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { scrollbar-width: none; }
-    .fade-in { animation: fadeIn .35s ease both; }
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-    .modal-in { animation: modalIn .22s cubic-bezier(.2,.8,.2,1) both; }
-    @keyframes modalIn { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
     input[type="date"], input[type="time"] { min-height: 44px; }
+
+    /* Hero-Karten mit leuchtendem Verlauf */
+    .card-hero {
+      position: relative; overflow: hidden; border-radius: 1.5rem; padding: 1.5rem; color: #fff; isolation: isolate;
+      background:
+        radial-gradient(120% 90% at 100% 0%, rgb(var(--accent) / .45), transparent 55%),
+        radial-gradient(90% 70% at 0% 100%, rgb(var(--violet) / .35), transparent 60%),
+        rgb(var(--hero));
+      box-shadow: 0 20px 40px -20px rgb(var(--accent) / .45), inset 0 1px 0 rgb(255 255 255 / .08);
+    }
+    .card-hero::after {
+      content: ''; position: absolute; inset: 0; z-index: -1; opacity: .35;
+      background-image: linear-gradient(rgb(255 255 255 / .05) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / .05) 1px, transparent 1px);
+      background-size: 22px 22px; mask-image: linear-gradient(to bottom, #000, transparent 85%);
+    }
+    @media (min-width: 768px) { .card-hero { padding: 1.75rem; } }
+
+    /* Animationen */
+    .fade-in { animation: fadeIn .45s cubic-bezier(.2,.8,.2,1) both; }
+    .fade-in > * { animation: rise .55s cubic-bezier(.2,.8,.2,1) both; }
+    .fade-in > *:nth-child(2) { animation-delay: .04s; } .fade-in > *:nth-child(3) { animation-delay: .08s; }
+    .fade-in > *:nth-child(4) { animation-delay: .12s; } .fade-in > *:nth-child(5) { animation-delay: .16s; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+    .modal-in { animation: modalIn .26s cubic-bezier(.2,.8,.2,1) both; }
+    @keyframes modalIn { from { opacity: 0; transform: translateY(16px) scale(.98); } to { opacity: 1; transform: none; } }
+
+    /* Diagramme */
+    .chart-line { stroke-dasharray: 4000; stroke-dashoffset: 4000; animation: draw 1.4s cubic-bezier(.4,0,.2,1) forwards; }
+    @keyframes draw { to { stroke-dashoffset: 0; } }
+    .chart-dot { position: absolute; width: 10px; height: 10px; border-radius: 50%; transform: translate(-50%, -50%); background: rgb(var(--c)); box-shadow: 0 0 0 4px rgb(var(--c) / .18), 0 0 18px rgb(var(--c) / .7); animation: pulse 2.4s ease-in-out infinite; pointer-events: none; }
+    @keyframes pulse { 50% { box-shadow: 0 0 0 8px rgb(var(--c) / .06), 0 0 24px rgb(var(--c) / .9); } }
+    .chart-guide { position: absolute; top: 0; bottom: 0; width: 1px; background: rgb(var(--black) / .15); pointer-events: none; }
+    .chart-tip { position: absolute; z-index: 5; transform: translate(-50%, calc(-100% - 14px)); padding: 6px 10px; border-radius: 10px; white-space: nowrap; pointer-events: none;
+      background: rgb(var(--hero) / .92); color: #fff; font-size: 12px; line-height: 1.3; box-shadow: 0 8px 24px rgb(0 0 0 / .25); backdrop-filter: blur(8px); }
+    .bar { transform-origin: bottom; animation: grow .8s cubic-bezier(.2,.8,.2,1) both; }
+    @keyframes grow { from { transform: scaleY(0); } }
+    .ring-arc { animation: ring 1.2s cubic-bezier(.2,.8,.2,1) both; }
+    @keyframes ring { from { stroke-dashoffset: var(--len); } }
+    .glow-text { text-shadow: 0 0 24px rgb(var(--accent) / .55); }
+
+    /* Feier-Animation */
+    .celebrate { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: rgb(0 0 0 / .25); backdrop-filter: blur(6px); animation: fadeIn .25s both; }
+    .celebrate canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .celebrate-card { position: relative; text-align: center; padding: 2rem 2.5rem; border-radius: 2rem; color: #fff;
+      background: radial-gradient(120% 100% at 50% 0%, rgb(var(--accent) / .55), transparent 60%), rgb(18 18 20 / .9);
+      box-shadow: 0 30px 80px -20px rgb(var(--accent) / .8), inset 0 1px 0 rgb(255 255 255 / .12); animation: pop .6s cubic-bezier(.2,1.6,.4,1) both; }
+    .celebrate-emoji { font-size: 64px; display: inline-block; animation: bounce 1s cubic-bezier(.3,1.8,.5,1) .15s both, wiggle 1.6s ease-in-out 1.1s infinite; }
+    @keyframes pop { from { opacity: 0; transform: scale(.6) translateY(30px); } }
+    @keyframes bounce { from { transform: scale(0) rotate(-30deg); } }
+    @keyframes wiggle { 25% { transform: rotate(-10deg) scale(1.05); } 75% { transform: rotate(10deg) scale(1.05); } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; } }
   </style>
 </head>
 
@@ -83,30 +164,32 @@
 
   <!-- ===================== NAVIGATION ===================== -->
   <header class="glass sticky top-0 z-40 border-b border-black/[0.06]">
-    <div class="mx-auto flex h-12 max-w-6xl items-center gap-1 px-2 sm:gap-4 sm:px-4 md:px-6">
-      <button data-action="nav" data-view="overview" class="shrink-0 pl-2 text-[15px] font-semibold tracking-tight sm:pl-0">Routine</button>
-      <div class="flex-1 sm:hidden"></div>
-      <nav id="nav" class="no-scrollbar hidden flex-1 items-center gap-1 overflow-x-auto sm:flex sm:justify-center"></nav>
-      <span id="saved" class="hidden text-xs text-soft transition-opacity duration-500 md:inline">Gespeichert</span>
+    <div class="mx-auto flex h-12 max-w-6xl items-center gap-2 px-3 sm:gap-4 sm:px-4 md:px-6">
+      <button data-action="nav" data-view="overview" class="flex shrink-0 items-center gap-2 pl-1 text-[15px] font-semibold tracking-tight sm:pl-0">
+        <span class="inline-block h-2 w-2 rounded-full bg-accent shadow-[0_0_10px_rgb(var(--accent))]"></span>Routine
+      </button>
+      <div class="flex-1 md:hidden"></div>
+      <nav id="nav" class="no-scrollbar hidden flex-1 items-center gap-0.5 overflow-x-auto md:flex md:justify-center"></nav>
+      <span id="saved" class="hidden text-xs text-soft transition-opacity duration-500 lg:inline">Gespeichert</span>
       <button id="sync" data-action="settings" class="hidden shrink-0 items-center gap-1.5 rounded-full px-1.5 py-1 text-xs text-soft [&:not(.hidden)]:inline-flex" aria-label="Sync-Status"></button>
-      <button data-action="settings" class="icon-btn shrink-0" title="Einstellungen & Backup" aria-label="Einstellungen"></button>
+      <button data-action="settings" class="icon-btn shrink-0" title="Einstellungen" aria-label="Einstellungen" id="settings-btn"></button>
     </div>
   </header>
 
   <!-- ===================== INHALT ===================== -->
-  <main id="view" class="mx-auto max-w-6xl px-4 pb-24 md:px-6"></main>
+  <main id="view" class="mx-auto max-w-6xl px-4 md:px-6"></main>
 
-  <!-- ===================== TAB-LEISTE (nur Handy) ===================== -->
-  <nav id="tabbar" class="glass fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-black/[0.06] pb-[env(safe-area-inset-bottom)] sm:hidden"></nav>
+  <!-- ===================== TAB-LEISTE (Handy) ===================== -->
+  <nav id="tabbar" class="glass fixed inset-x-0 bottom-0 z-40 grid grid-cols-7 border-t border-black/[0.06] pb-[env(safe-area-inset-bottom)] md:hidden"></nav>
 
   <!-- ===================== MODAL ===================== -->
   <div id="modal" class="fixed inset-0 z-50 hidden">
-    <div data-action="close-modal" class="absolute inset-0 bg-black/25 backdrop-blur-sm"></div>
-    <div class="relative flex min-h-full items-end justify-center p-0 sm:items-center sm:p-4 pointer-events-none">
-      <div class="modal-in pointer-events-auto max-h-[92vh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl bg-white p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl sm:pb-6">
+    <div data-action="close-modal" class="absolute inset-0 bg-[rgba(0,0,0,0.4)] backdrop-blur-sm"></div>
+    <div class="pointer-events-none relative flex min-h-full items-end justify-center p-0 sm:items-center sm:p-4">
+      <div class="modal-in pointer-events-auto max-h-[92vh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl bg-surface p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl ring-1 ring-black/[0.06] sm:rounded-3xl sm:pb-6">
         <div class="mb-5 flex items-center justify-between">
           <h3 id="modal-title" class="text-xl font-semibold tracking-tight"></h3>
-          <button type="button" data-action="close-modal" class="icon-btn" aria-label="Schließen"></button>
+          <button type="button" data-action="close-modal" class="icon-btn" aria-label="Schließen" id="modal-close"></button>
         </div>
         <form id="modal-form" class="space-y-4" autocomplete="off"></form>
       </div>
@@ -125,23 +208,27 @@
    ===================================================================== */
 const STORAGE_KEY = 'routine-app-data';
 const UI_KEY = 'routine-app-ui';
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
+const LIST_KEYS = ['goals', 'entries', 'accounts', 'transactions', 'recurring', 'schoolYears', 'grades', 'exams', 'notes', 'todos', 'habits', 'routines', 'reviews'];
 
 const defaults = () => ({
   version: SCHEMA_VERSION,
-  settings: { currency: 'CHF' },
+  settings: { currency: 'CHF', theme: 'auto' },
   goals: [],          // { id, title, type: 'short'|'long', deadline, description, achieved, createdAt, actions: [{ id, title, done }] }
-  entries: [],        // { id, title, date: 'YYYY-MM-DD', time, endTime, note, done, createdAt,
-                      //   repeat: null | { freq: 'daily'|'weekly'|'monthly'|'yearly', interval, weekdays: [0=Mo..6=So], until },
-                      //   doneDates: [], skipDates: [] }   ← erledigt/gelöscht pro Wiederholung
+  entries: [],        // { id, title, date, time, endTime, note, done, createdAt, kind?: 'exam'|'study', examId?,
+                      //   repeat: null | { freq, interval, weekdays, until }, doneDates: [], skipDates: [] }
   accounts: [],       // { id, name, startBalance, createdAt }
-  transactions: [],   // { id, accountId, type: 'income'|'expense', amount, category, date, note, createdAt }
-  finance: { startBalance: 0 },   // veraltet (v1) – wird in ein Konto übernommen
-  // Schule (v3)
-  schoolYears: [],    // { id, name, current, createdAt }
-  grades: [],         // { id, yearId, subject, grade (1–6), weight, label, date, createdAt }
+  transactions: [],   // { id, accountId, type: 'income'|'expense', amount, category, date, note, createdAt, recurringId? }
+  recurring: [],      // { id, type, amount, category, accountId, freq: 'weekly'|'monthly'|'quarterly'|'yearly', start, end, note, skips: [], createdAt }
+  schoolYears: [],    // { id, name, current, system: 'grades' (Noten 1–6) | 'points' (Kursstufe 0–15), createdAt }
+  grades: [],         // { id, yearId, subject, grade, weight, label, date, createdAt }
+  exams: [],          // { id, yearId, subject, title, date, time, createdAt }
   notes: [],          // { id, title, body, subject, createdAt, updatedAt }
   todos: [],          // { id, title, due, subject, done, doneAt, createdAt }
+  habits: [],         // { id, name, color, days: [0=Mo..6=So] (leer = täglich), log: [Datum], archived, createdAt }
+  routines: [],       // { id: 'morning'|'evening', name, items: [{ id, title }], log: { Datum: [itemIds] } }
+  reviews: [],        // { id: 'w' + Montag, week, good, bad, focus, stats, createdAt, updatedAt }
+  finance: { startBalance: 0 },   // veraltet (v1) – wird in ein Konto übernommen
 });
 
 function migrate(d) {
@@ -149,18 +236,35 @@ function migrate(d) {
   const out = { ...base, ...d };
   out.settings = { ...base.settings, ...(d.settings || {}) };
   out.finance = { ...base.finance, ...(d.finance || {}) };
-  for (const k of ['goals', 'entries', 'transactions', 'accounts', 'schoolYears', 'grades', 'notes', 'todos']) if (!Array.isArray(out[k])) out[k] = [];
+  for (const k of LIST_KEYS) if (!Array.isArray(out[k])) out[k] = [];
   out.goals.forEach(g => { if (!Array.isArray(g.actions)) g.actions = []; });
   out.entries.forEach(e => {
     if (!Array.isArray(e.doneDates)) e.doneDates = [];
     if (!Array.isArray(e.skipDates)) e.skipDates = [];
   });
-  // v1 → v2: bisheriger Kontostand wird zum „Hauptkonto“, alle Buchungen werden ihm zugeordnet
+  // v1 → v2: bisheriger Kontostand wird zum „Hauptkonto“
   if (!out.accounts.length) {
     out.accounts.push({ id: uid(), name: 'Hauptkonto', startBalance: Number(out.finance.startBalance) || 0, createdAt: Date.now() });
   }
   const ids = new Set(out.accounts.map(a => a.id));
   out.transactions.forEach(t => { if (!ids.has(t.accountId)) t.accountId = out.accounts[0].id; });
+  out.recurring.forEach(r => {
+    if (!Array.isArray(r.skips)) r.skips = [];
+    if (!ids.has(r.accountId)) r.accountId = out.accounts[0].id;
+  });
+  // v3 → v4: Notensystem pro Schuljahr, Gewohnheiten, Routinen
+  out.schoolYears.forEach(y => { if (!y.system) y.system = 'grades'; });
+  out.habits.forEach(h => {
+    if (!Array.isArray(h.log)) h.log = [];
+    if (!Array.isArray(h.days)) h.days = [];
+  });
+  for (const [id, name] of [['morning', 'Morgenroutine'], ['evening', 'Abendroutine']]) {
+    if (!out.routines.some(r => r.id === id)) out.routines.push({ id, name, items: [], log: {} });
+  }
+  out.routines.forEach(r => {
+    if (!Array.isArray(r.items)) r.items = [];
+    if (!r.log || typeof r.log !== 'object') r.log = {};
+  });
   out.version = SCHEMA_VERSION;
   return out;
 }
@@ -195,38 +299,22 @@ function save(silent) {
   }
 }
 
-let db = load();
-save(true);
-
-/* ===================== UI-ZUSTAND ===================== */
-const todayIso = () => iso(new Date());
-const ui = Object.assign({
-  view: 'overview',
-  planMode: 'day',
-  planDate: null,
-  calMonth: null,
-  calSel: null,
-  finMonth: null,
-  goalFilter: 'active',
-  schoolTab: 'grades',
-  schoolYear: null,
-}, readUi());
-ui.planDate = todayIso();
-ui.calSel = todayIso();
-ui.calMonth = todayIso().slice(0, 7);
-ui.finMonth = todayIso().slice(0, 7);
-
-function readUi() { try { return JSON.parse(localStorage.getItem(UI_KEY)) || {}; } catch (_) { return {}; } }
-function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify({ view: ui.view, planMode: ui.planMode, goalFilter: ui.goalFilter, schoolTab: ui.schoolTab, schoolYear: ui.schoolYear })); } catch (_) {} }
-
 /* ===================== HELFER ===================== */
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function pad(n) { return String(n).padStart(2, '0'); }
 function iso(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+function todayIso() { return iso(new Date()); }
 function fromIso(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d || 1); }
 function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
 function startOfWeek(d) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+function daysInMonth(y, m0) { return new Date(y, m0 + 1, 0).getDate(); }
 function shiftMonth(ym, n) { const d = fromIso(ym + '-01'); d.setMonth(d.getMonth() + n); return iso(d).slice(0, 7); }
+function shiftDateMonths(ds, n) {
+  const [y, m, d] = ds.split('-').map(Number);
+  const t = new Date(y, m - 1 + n, 1);
+  return iso(new Date(t.getFullYear(), t.getMonth(), Math.min(d, daysInMonth(t.getFullYear(), t.getMonth()))));
+}
+function diffDays(ds) { return Math.round((fromIso(ds) - fromIso(todayIso())) / 86400000); }
 function isoWeek(d) {
   const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
   const day = t.getUTCDay() || 7;
@@ -234,8 +322,16 @@ function isoWeek(d) {
   const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
   return Math.ceil(((t - y0) / 86400000 + 1) / 7);
 }
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const parseAmount = v => { const n = parseFloat(String(v).replace(/['\s’]/g, '').replace(',', '.')); return isFinite(n) ? n : NaN; };
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function parseAmount(v) { const n = parseFloat(String(v).replace(/['\s’]/g, '').replace(',', '.')); return isFinite(n) ? n : NaN; }
+function numDE(n, d = 2) { return Number(n).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+function round2(n) { return Math.round(n * 100) / 100; }
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+function dayNum(s) { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; }
+function wdIdx(s) { return (fromIso(s).getDay() + 6) % 7; }   // 0 = Montag
+
+let db = load();
 
 const CURRENCIES = [['CHF', 'CHF – Schweizer Franken'], ['EUR', 'EUR – Euro'], ['USD', 'USD – US-Dollar'], ['GBP', 'GBP – Britisches Pfund']];
 const currencyOptions = (short = false) => CURRENCIES
@@ -244,17 +340,45 @@ const currencyOptions = (short = false) => CURRENCIES
 const fmt = {
   long: d => d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
   dayMonth: d => d.toLocaleDateString('de-DE', { day: 'numeric', month: 'long' }),
+  dm: d => d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' }).replace('.', ''),
   short: d => d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' }),
   weekday: d => d.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', ''),
   weekdayLong: d => d.toLocaleDateString('de-DE', { weekday: 'long' }),
   month: ym => fromIso(ym + '-01').toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }),
+  monthShort: ym => fromIso(ym + '-01').toLocaleDateString('de-DE', { month: 'short' }).replace('.', ''),
   money: n => {
     const cur = db.settings.currency || 'CHF';
     return new Intl.NumberFormat(cur === 'CHF' ? 'de-CH' : 'de-DE', { style: 'currency', currency: cur }).format(n || 0).replace(/\s/g, ' ');
   },
 };
-
 function greeting() { const h = new Date().getHours(); return h < 11 ? 'Guten Morgen' : h < 18 ? 'Guten Tag' : 'Guten Abend'; }
+
+// Zahlen, die beim Öffnen eines Bereichs hochzählen
+const COUNT_FMT = {
+  money: v => fmt.money(v), int: v => String(Math.round(v)), pct: v => Math.round(v) + ' %',
+  d1: v => numDE(v, 1), d2: v => numDE(v, 2),
+};
+const cnt = (v, f, cls = '') => (v == null || !isFinite(v))
+  ? `<span class="num ${cls}">–</span>`
+  : `<span class="num ${cls}" data-count="${v}" data-fmt="${f}">${COUNT_FMT[f](v)}</span>`;
+
+/* ===================== UI-ZUSTAND ===================== */
+function readUi() { try { return JSON.parse(localStorage.getItem(UI_KEY)) || {}; } catch (_) { return {}; } }
+const ui = Object.assign({
+  view: 'overview', planMode: 'day', goalFilter: 'active',
+  schoolTab: 'grades', schoolYear: null, routineTab: 'habits',
+  finRange: 'days', finAccount: 'all',
+}, readUi());
+if (ui.view === 'calendar') { ui.view = 'plan'; ui.planMode = 'month'; }   // Kalender ist jetzt im Planer
+ui.planDate = todayIso();
+ui.finMonth = todayIso().slice(0, 7);
+ui.reviewWeek = null;
+function saveUi() {
+  try {
+    const { view, planMode, goalFilter, schoolTab, schoolYear, routineTab, finRange, finAccount } = ui;
+    localStorage.setItem(UI_KEY, JSON.stringify({ view, planMode, goalFilter, schoolTab, schoolYear, routineTab, finRange, finAccount }));
+  } catch (_) {}
+}
 
 /* ===================== ICONS ===================== */
 const PATHS = {
@@ -264,27 +388,31 @@ const PATHS = {
   trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
   left: 'M15 18l-6-6 6-6',
   right: 'M9 18l6-6-6-6',
+  down: 'M6 9l6 6 6-6',
   close: 'M6 6l12 12M18 6L6 18',
   sliders: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4',
   flag: 'M5 21V4M5 4h11l-2 4 2 4H5',
   arrowUp: 'M12 19V5M6 11l6-6 6 6',
   arrowDown: 'M12 5v14M6 13l6 6 6-6',
-  clock: 'M12 7v5l3 2M12 21a9 9 0 100-18 9 9 0 000 18z',
   repeat: 'M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3',
   home: 'M3 11l9-8 9 8M5 9.5V20h5v-6h4v6h5V9.5',
-  list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
   school: 'M2 9l10-5 10 5-10 5zM6 11v5c3 2.5 9 2.5 12 0v-5M22 9v6',
   wallet: 'M3 7h18v13H3zM6 7l2-3h8l2 3M16 13.5h2',
+  flame: 'M12 3c.5 3 4.5 5 4.5 10a4.5 4.5 0 01-9 0c0-2.2 1.2-3.7 2.2-4.6.2 1.6 1 2.6 2.1 2.9-.4-2.9.6-5.6.2-8.3z',
+  chart: 'M3 20h18M6 16v-4M11 16V7M16 16v-6M21 16V4',
+  sun: 'M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1 1M17.4 17.4l1 1M5.6 18.4l1-1M17.4 6.6l1-1M12 16.5a4.5 4.5 0 100-9 4.5 4.5 0 000 9z',
+  moon: 'M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z',
+  calc: 'M6 3h12v18H6zM9 7h6M9 11h.01M12 11h.01M15 11h.01M9 14.5h.01M12 14.5h.01M15 14.5v3M9 18h.01M12 18h.01',
+  award: 'M12 14a5.5 5.5 0 100-11 5.5 5.5 0 000 11zM8.5 13l-1.5 8 5-3 5 3-1.5-8',
+  sparkle: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z',
+  clock: 'M12 7v5l3 2M12 21a9 9 0 100-18 9 9 0 000 18z',
+  note: 'M5 4h14v16H5zM9 9h6M9 13h6M9 17h3',
 };
 const icon = (name, cls = 'h-4 w-4', sw = 1.8) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" class="${cls}" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`;
 
-/* ===================== WIEDERHOLUNGEN ===================== */
-const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-function dayNum(s) { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; }
-const wdIdx = s => (fromIso(s).getDay() + 6) % 7;          // 0 = Montag
-const daysInMonth = (y, m0) => new Date(y, m0 + 1, 0).getDate();
+/* ===================== WIEDERHOLUNGEN (Planer) ===================== */
 const isRecurring = e => !!(e.repeat && e.repeat.freq);
 
 function occursOn(e, ds) {
@@ -324,44 +452,333 @@ function repeatLabel(r) {
   return base + days + (r.until ? ` · bis ${fmt.short(fromIso(r.until))}` : '');
 }
 
-/* ===================== DATEN-ABFRAGEN ===================== */
 const byTime = (a, b) => (a.time || '99:99').localeCompare(b.time || '99:99') || a.title.localeCompare(b.title);
 const isDone = (e, ds) => isRecurring(e) ? (e.doneDates || []).includes(ds) : !!e.done;
-// Liefert die Einträge eines Tages (inkl. Wiederholungen); occ = Datum des Vorkommens
+// Einträge eines Tages (inkl. Wiederholungen); occ = Datum des Vorkommens
 const entriesOn = ds => db.entries.filter(e => occursOn(e, ds)).map(e => ({ ...e, occ: ds, done: isDone(e, ds) })).sort(byTime);
-const goalProgress = g => g.actions.length ? g.actions.filter(a => a.done).length / g.actions.length : (g.achieved ? 1 : 0);
-const sum = (list, type) => list.filter(t => t.type === type).reduce((s, t) => s + (Number(t.amount) || 0), 0);
-const accountBalance = a => (Number(a.startBalance) || 0) + db.transactions.filter(t => t.accountId === a.id)
-  .reduce((s, t) => s + (t.type === 'income' ? 1 : -1) * (Number(t.amount) || 0), 0);
-const balance = () => db.accounts.reduce((s, a) => s + accountBalance(a), 0);
-const accountName = id => db.accounts.find(a => a.id === id)?.name || '—';
-const round2 = n => Math.round(n * 100) / 100;
-const txInMonth = ym => db.transactions.filter(t => t.date.startsWith(ym)).sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0));
+const timeLabel = e => e.time ? (e.endTime ? `${e.time} – ${e.endTime}` : e.time) : 'Ohne Uhrzeit';
 function daysLeft(dateStr) {
-  const diff = Math.round((fromIso(dateStr) - fromIso(todayIso())) / 86400000);
+  const diff = diffDays(dateStr);
   if (diff === 0) return 'heute';
   if (diff === 1) return 'morgen';
   if (diff < 0) return `seit ${-diff} ${-diff === 1 ? 'Tag' : 'Tagen'} überfällig`;
   return `noch ${diff} Tage`;
 }
-const timeLabel = e => e.time ? (e.endTime ? `${e.time} – ${e.endTime}` : e.time) : 'Ohne Uhrzeit';
+
+/* ===================== FINANZEN: Abfragen ===================== */
+const sum = (list, type) => list.filter(t => t.type === type).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+const signed = t => (t.type === 'income' ? 1 : -1) * (Number(t.amount) || 0);
+const accountBalance = a => (Number(a.startBalance) || 0) + db.transactions.filter(t => t.accountId === a.id).reduce((s, t) => s + signed(t), 0);
+const balance = () => db.accounts.reduce((s, a) => s + accountBalance(a), 0);
+const accountName = id => db.accounts.find(a => a.id === id)?.name || '—';
+const txInMonth = ym => db.transactions.filter(t => t.date.startsWith(ym)).sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0));
+
+// Kontostand-Verlauf: 'days' = letzte 30 Tage, 'months' = letzte 12 Monate
+function balanceSeries(mode, accountId = 'all') {
+  const accs = accountId === 'all' ? db.accounts : db.accounts.filter(a => a.id === accountId);
+  const ids = new Set(accs.map(a => a.id));
+  const txs = db.transactions.filter(t => ids.has(t.accountId)).sort((a, b) => a.date.localeCompare(b.date));
+  const t = todayIso();
+  const keys = mode === 'days'
+    ? Array.from({ length: 30 }, (_, i) => iso(addDays(new Date(), i - 29)))
+    : Array.from({ length: 12 }, (_, i) => {
+        const ym = shiftMonth(t.slice(0, 7), i - 11);
+        const last = `${ym}-${pad(daysInMonth(+ym.slice(0, 4), +ym.slice(5) - 1))}`;
+        return last > t ? t : last;
+      });
+  let i = 0, bal = accs.reduce((s, a) => s + (Number(a.startBalance) || 0), 0);
+  return keys.map(k => {
+    while (i < txs.length && txs[i].date <= k) bal += signed(txs[i++]);
+    return { label: mode === 'days' ? fmt.dm(fromIso(k)) : fmt.monthShort(k.slice(0, 7)), y: round2(bal), tip: fmt.money(bal), sub: mode === 'days' ? fmt.short(fromIso(k)) : fmt.month(k.slice(0, 7)) };
+  });
+}
+
+/* ---------- Wiederkehrende Buchungen ---------- */
+const FREQ = { weekly: 'Wöchentlich', monthly: 'Monatlich', quarterly: 'Vierteljährlich', yearly: 'Jährlich' };
+const perMonth = r => ({ weekly: 52 / 12, monthly: 1, quarterly: 1 / 3, yearly: 1 / 12 }[r.freq] || 1) * (Number(r.amount) || 0);
+
+function ruleDates(r, until) {
+  const out = [];
+  const end = r.end && r.end < until ? r.end : until;
+  if (!r.start || r.start > end) return out;
+  if (r.freq === 'weekly') {
+    for (let d = fromIso(r.start), k = 0; iso(d) <= end && k < 5000; d = addDays(d, 7), k++) out.push(iso(d));
+    return out;
+  }
+  const step = { monthly: 1, quarterly: 3, yearly: 12 }[r.freq] || 1;
+  const [sy, sm, sd] = r.start.split('-').map(Number);
+  for (let k = 0; k < 1200; k++) {
+    const m0 = sm - 1 + k * step, y = sy + Math.floor(m0 / 12), m = m0 % 12;
+    const ds = `${y}-${pad(m + 1)}-${pad(Math.min(sd, daysInMonth(y, m)))}`;
+    if (ds > end) break;
+    out.push(ds);
+  }
+  return out;
+}
+const nextRuleDate = r => ruleDates(r, iso(addDays(new Date(), 800))).find(d => d > todayIso()) || null;
+
+// Trägt fällige Buchungen automatisch ein (feste IDs → keine Duplikate über Geräte hinweg)
+function applyRecurring() {
+  const t = todayIso(), have = new Set(db.transactions.map(x => x.id));
+  let added = 0;
+  for (const r of db.recurring) {
+    for (const ds of ruleDates(r, t)) {
+      const id = `rec-${r.id}-${ds}`;
+      if (have.has(id) || r.skips.includes(ds)) continue;
+      db.transactions.push({ id, recurringId: r.id, accountId: r.accountId, type: r.type, amount: r.amount, category: r.category, note: r.note || '', date: ds, createdAt: Date.now() });
+      have.add(id); added++;
+    }
+  }
+  return added;
+}
+
+/* ===================== ZIELE ===================== */
+const goalProgress = g => g.actions.length ? g.actions.filter(a => a.done).length / g.actions.length : (g.achieved ? 1 : 0);
+
+/* ===================== GEWOHNHEITEN & ROUTINEN ===================== */
+const HABIT_COLORS = ['accent', 'pos', 'violet', 'warn', 'pink', 'teal'];
+const activeHabits = () => db.habits.filter(h => !h.archived);
+const scheduled = (h, ds) => !h.days.length || h.days.includes(wdIdx(ds));
+const habitCreated = h => h.createdAt ? iso(new Date(h.createdAt)) : todayIso();
+
+function habitStreak(h) {
+  const log = new Set(h.log), created = habitCreated(h), t = todayIso();
+  let n = 0, d = new Date();
+  for (let i = 0; i < 4000; i++, d = addDays(d, -1)) {
+    const ds = iso(d);
+    if (ds < created && !log.has(ds)) break;
+    if (!scheduled(h, ds)) continue;
+    if (log.has(ds)) n++;
+    else if (ds !== t) break;       // heute noch offen → Serie läuft weiter
+  }
+  return n;
+}
+function habitBest(h) {
+  const log = new Set(h.log), t = todayIso();
+  const start = [habitCreated(h), ...h.log].sort()[0];
+  let best = 0, cur = 0;
+  for (let d = fromIso(start), i = 0; iso(d) <= t && i < 4000; d = addDays(d, 1), i++) {
+    const ds = iso(d);
+    if (!scheduled(h, ds)) continue;
+    if (log.has(ds)) { cur++; best = Math.max(best, cur); } else if (ds !== t) cur = 0;
+  }
+  return best;
+}
+function habitRate(h, days = 30) {
+  const log = new Set(h.log), created = habitCreated(h);
+  let s = 0, k = 0;
+  for (let i = 0; i < days; i++) {
+    const ds = iso(addDays(new Date(), -i));
+    if (ds < created || !scheduled(h, ds)) continue;
+    s++; if (log.has(ds)) k++;
+  }
+  return s ? k / s : null;
+}
+const habitDaysLabel = h => !h.days.length || h.days.length === 7 ? 'Täglich' : [...h.days].sort().map(i => WD[i]).join(', ');
+
+const routineDoneIds = (r, ds) => (r.log[ds] || []).filter(id => r.items.some(i => i.id === id));
+const routineComplete = (r, ds) => r.items.length > 0 && routineDoneIds(r, ds).length === r.items.length;
+function routineStreak(r) {
+  if (!r.items.length) return 0;
+  let n = 0, d = new Date();
+  const t = todayIso();
+  for (let i = 0; i < 4000; i++, d = addDays(d, -1)) {
+    const ds = iso(d);
+    if (routineComplete(r, ds)) n++;
+    else if (ds !== t) break;
+  }
+  return n;
+}
+
+// Tageswerte für die Aktivitätsringe
+function todayStats(ds = todayIso()) {
+  const es = entriesOn(ds);
+  const hs = activeHabits().filter(h => scheduled(h, ds) && ds >= habitCreated(h));
+  const rs = db.routines.filter(r => r.items.length);
+  return {
+    plan: [es.filter(e => e.done).length, es.length],
+    habits: [hs.filter(h => h.log.includes(ds)).length, hs.length],
+    routine: [rs.reduce((s, r) => s + routineDoneIds(r, ds).length, 0), rs.reduce((s, r) => s + r.items.length, 0)],
+  };
+}
+
+function weekStats(mon) {
+  const t = todayIso();
+  const days = Array.from({ length: 7 }, (_, i) => iso(addDays(fromIso(mon), i)));
+  let tot = 0, done = 0, hs = 0, hd = 0;
+  days.forEach(d => entriesOn(d).forEach(e => { tot++; if (e.done) done++; }));
+  activeHabits().forEach(h => days.forEach(d => {
+    if (d > t || d < habitCreated(h) || !scheduled(h, d)) return;
+    hs++; if (h.log.includes(d)) hd++;
+  }));
+  const rs = db.routines.filter(r => r.items.length);
+  const routineDays = days.filter(d => d <= t && rs.length && rs.every(r => routineComplete(r, d))).length;
+  const txs = db.transactions.filter(x => x.date >= days[0] && x.date <= days[6]);
+  return {
+    tot, done, hs, hd, routineDays,
+    inc: sum(txs, 'income'), exp: sum(txs, 'expense'),
+    grades: db.grades.filter(g => g.date >= days[0] && g.date <= days[6]).length,
+  };
+}
+function defaultReviewWeek() {
+  const thisMon = iso(startOfWeek(new Date()));
+  const lastMon = iso(addDays(fromIso(thisMon), -7));
+  return wdIdx(todayIso()) <= 1 && !db.reviews.some(r => r.id === 'w' + lastMon) ? lastMon : thisMon;
+}
+
+/* ===================== SCHULE: Notensysteme ===================== */
+const SYS = {
+  grades: { key: 'grades', name: 'Noten 1–6', unit: 'Note', min: 1, max: 6, higherBetter: false, dec: 2, ph: 'z. B. 2,3 oder 2-' },
+  points: { key: 'points', name: 'Kursstufe · Punkte 0–15', unit: 'Punkte', min: 0, max: 15, higherBetter: true, dec: 1, ph: 'z. B. 12' },
+};
+const sysOf = y => SYS[y?.system] || SYS.grades;
+const pointsToGrade = p => clamp((17 - p) / 3, 1, 6);
+const isGreat = (v, sys) => sys.higherBetter ? v >= 10 : v <= 2.34;        // 10 Punkte ≙ Note 2-
+function gradeTone(v, sys) {
+  if (v == null || isNaN(v)) return 'text-soft';
+  if (sys.higherBetter) return v >= 10 ? 'text-pos' : v < 5 ? 'text-neg' : 'text-ink';
+  return v <= 2.34 ? 'text-pos' : v > 4 ? 'text-neg' : 'text-ink';
+}
+const fmtG = v => String(+Number(v).toFixed(2)).replace('.', ',');
+const fmtAvg = (v, sys) => v == null ? '–' : numDE(v, sys.dec);
+function parseGrade(str, sys) {
+  const s = String(str).trim().replace(',', '.');
+  if (sys.higherBetter) { const n = Number(s); return Number.isInteger(n) && n >= 0 && n <= 15 ? n : NaN; }
+  const m = s.match(/^([1-6])\s*([+-])$/);                         // „2-“ → 2,3 · „2+“ → 1,7
+  const n = m ? Number(m[1]) + (m[2] === '-' ? 0.3 : -0.3) : Number(s);
+  return n >= 1 && n <= 6 ? round2(n) : NaN;
+}
+
+function schoolYear() {
+  const ys = db.schoolYears;
+  if (!ys.length) return null;
+  return ys.find(y => y.id === ui.schoolYear) || ys.find(y => y.current) || ys[ys.length - 1];
+}
+const weightOf = g => Number(g.weight) > 0 ? Number(g.weight) : 1;
+function gradeAvg(list) {
+  const w = list.reduce((s, g) => s + weightOf(g), 0);
+  return w ? list.reduce((s, g) => s + Number(g.grade) * weightOf(g), 0) / w : null;
+}
+const allSubjects = () => [...new Set([...db.grades, ...db.notes, ...db.todos, ...db.exams].map(x => x.subject).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
+const subjectList = () => `<datalist id="subj-list">${allSubjects().map(s => `<option value="${esc(s)}">`).join('')}</datalist>`;
+function subjectsOf(yearId) {
+  const map = {};
+  db.grades.filter(g => g.yearId === yearId).forEach(g => (map[g.subject] ||= []).push(g));
+  return Object.entries(map)
+    .sort((a, b) => a[0].localeCompare(b[0], 'de'))
+    .map(([name, grades]) => ({ name, grades: grades.sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.createdAt - b.createdAt), avg: gradeAvg(grades) }));
+}
+const yearAverage = yearId => { const a = subjectsOf(yearId).map(s => s.avg).filter(v => v != null); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; };
+// Verlauf des Gesamtschnitts nach jeder neuen Note
+function yearAverageTimeline(yearId) {
+  const list = db.grades.filter(g => g.yearId === yearId).sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.createdAt - b.createdAt);
+  const bySub = {};
+  return list.map(g => {
+    (bySub[g.subject] ||= []).push(g);
+    const avgs = Object.values(bySub).map(gradeAvg);
+    const v = avgs.reduce((a, b) => a + b, 0) / avgs.length;
+    return { y: v, label: g.date ? fmt.dm(fromIso(g.date)) : '', sub: `${g.subject}: ${fmtG(g.grade)}` };
+  });
+}
+
+/* =====================================================================
+   DIAGRAMME (SVG, ohne externe Bibliothek)
+   ===================================================================== */
+function smoothPath(p) {
+  if (p.length === 1) return `M ${p[0][0] - 1} ${p[0][1]} L ${p[0][0] + 1} ${p[0][1]}`;
+  // Monotone kubische Interpolation: weich, aber ohne Über-/Unterschwingen (keine erfundenen Dellen)
+  const n = p.length, dx = [], m = [], tg = new Array(n);
+  for (let i = 0; i < n - 1; i++) { dx[i] = p[i + 1][0] - p[i][0]; m[i] = (p[i + 1][1] - p[i][1]) / dx[i]; }
+  tg[0] = m[0]; tg[n - 1] = m[n - 2];
+  for (let i = 1; i < n - 1; i++) tg[i] = m[i - 1] * m[i] <= 0 ? 0 : 3 * (dx[i - 1] + dx[i]) / ((2 * dx[i] + dx[i - 1]) / m[i - 1] + (dx[i] + 2 * dx[i - 1]) / m[i]);
+  let d = `M ${p[0][0].toFixed(1)} ${p[0][1].toFixed(1)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const h = dx[i] / 3;
+    d += ` C ${(p[i][0] + h).toFixed(1)} ${(p[i][1] + tg[i] * h).toFixed(1)}, ${(p[i + 1][0] - h).toFixed(1)} ${(p[i + 1][1] - tg[i + 1] * h).toFixed(1)}, ${p[i + 1][0].toFixed(1)} ${p[i + 1][1].toFixed(1)}`;
+  }
+  return d;
+}
+
+// Flächen-/Liniendiagramm mit Tooltip. color = RGB-Kanäle, z. B. 'var(--accent)'
+function areaChart({ points, height = 180, color = 'var(--accent)', invert = false, domain = null, axis = true, axisCls = 'text-soft' }) {
+  if (!points.length) return '';
+  const ys = points.map(p => p.y);
+  let [lo, hi] = domain || [Math.min(...ys), Math.max(...ys)];
+  if (!domain) { const pd = (hi - lo) * 0.15 || Math.abs(hi) * 0.05 || 1; lo -= pd; hi += pd; }
+  const W = 1000, H = 100;
+  const X = i => points.length === 1 ? W / 2 : i * W / (points.length - 1);
+  const Y = v => { const r = (v - lo) / (hi - lo); return invert ? r * H : H - r * H; };
+  const pts = points.map((p, i) => [X(i), clamp(Y(p.y), 0, H)]);
+  const line = smoothPath(pts);
+  const area = `${line} L ${pts.at(-1)[0]} ${H} L ${pts[0][0]} ${H} Z`;
+  const gid = 'g' + uid();
+  const data = esc(JSON.stringify(points.map((p, i) => ({ x: pts[i][0] / W, y: pts[i][1] / H, t: p.tip ?? String(p.y), l: p.sub ?? p.label }))));
+  const n = points.length;
+  const idx = n <= 6 ? points.map((_, i) => i) : [...new Set([0, Math.round((n - 1) / 4), Math.round((n - 1) / 2), Math.round(3 * (n - 1) / 4), n - 1])];
+  return `
+  <div class="chart relative select-none touch-pan-y" style="height:${height}px" data-chart="${data}">
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="absolute inset-0 h-full w-full overflow-visible">
+      <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" style="stop-color:rgb(${color});stop-opacity:.32"/><stop offset="1" style="stop-color:rgb(${color});stop-opacity:0"/>
+      </linearGradient></defs>
+      <path d="${area}" fill="url(#${gid})"/>
+      <path d="${line}" fill="none" style="stroke:rgb(${color})" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round" class="chart-line"/>
+    </svg>
+    <span class="chart-dot" style="left:${pts.at(-1)[0] / W * 100}%;top:${pts.at(-1)[1] / H * 100}%;--c:${color}"></span>
+    <div class="chart-guide hidden"></div><div class="chart-tip hidden"></div>
+  </div>
+  ${axis ? `<div class="relative mt-2 h-4 text-[11px] ${axisCls}">${idx.map((i, k) => `<span class="absolute whitespace-nowrap ${k === 0 ? '' : k === idx.length - 1 ? '-translate-x-full' : '-translate-x-1/2'}" style="left:${X(i) / W * 100}%">${esc(points[i].label)}</span>`).join('')}</div>` : ''}`;
+}
+
+// Balkendiagramm; series: [{ key, color, name }]
+function barChart({ items, series, height = 160, fmtV = v => v }) {
+  const max = Math.max(1e-9, ...items.flatMap(it => series.map(s => Math.abs(it[s.key] || 0))));
+  return `
+  <div class="flex items-end gap-1.5 sm:gap-3" style="height:${height}px">
+    ${items.map((it, n) => `
+      <div class="group relative flex h-full flex-1 items-end justify-center gap-[3px]">
+        ${series.map(s => `<div class="bar w-full max-w-[26px] rounded-t-[7px] rounded-b-[3px]" style="height:${Math.max(2, Math.abs(it[s.key] || 0) / max * 100)}%;background:linear-gradient(to top, rgb(${s.color} / .45), rgb(${s.color}));animation-delay:${n * 40}ms"></div>`).join('')}
+        <div class="chart-tip pointer-events-none !static absolute bottom-full left-1/2 mb-1 hidden !-translate-x-1/2 !translate-y-0 group-hover:block" style="position:absolute">
+          <div class="mb-0.5 opacity-60">${esc(it.sub || it.label)}</div>
+          ${series.map(s => `<div><span class="mr-1.5 inline-block h-2 w-2 rounded-full" style="background:rgb(${s.color})"></span>${esc(s.name)}: <b>${esc(fmtV(it[s.key] || 0, s.key))}</b></div>`).join('')}
+        </div>
+      </div>`).join('')}
+  </div>
+  <div class="mt-2 flex gap-1.5 text-[11px] text-soft sm:gap-3">${items.map(it => `<span class="flex-1 truncate text-center">${esc(it.label)}</span>`).join('')}</div>`;
+}
+
+// Aktivitätsringe (wie Apple Watch); list: [{ pct, color }]
+function rings(list, size = 132) {
+  const sw = size * 0.105, gap = sw * 0.28;
+  return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" class="-rotate-90 shrink-0 drop-shadow-[0_0_12px_rgb(var(--accent)/0.25)]">${list.map((m, i) => {
+    const r = size / 2 - sw / 2 - i * (sw + gap), c = 2 * Math.PI * r, p = clamp(m.pct || 0, 0, 1);
+    return `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" style="stroke:rgb(${m.color} / .16)" stroke-width="${sw}"/>
+      ${p > 0 ? `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" style="stroke:rgb(${m.color});--len:${c}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - p)}" class="ring-arc"/>` : ''}`;
+  }).join('')}</svg>`;
+}
 
 /* ===================== WIEDERVERWENDBARE BAUSTEINE ===================== */
 const segmented = (items, active, action) => `
-  <div class="inline-flex rounded-full bg-black/[0.05] p-1">
-    ${items.map(([k, l]) => `<button data-action="${action}" data-val="${k}" class="rounded-full px-4 py-1.5 text-sm transition ${k === active ? 'bg-white font-medium shadow-sm' : 'text-mute hover:text-ink'}">${l}</button>`).join('')}
+  <div class="inline-flex rounded-full bg-black/[0.06] p-1">
+    ${items.map(([k, l]) => `<button data-action="${action}" data-val="${k}" class="whitespace-nowrap rounded-full px-3 py-1.5 text-sm transition sm:px-4 ${k === active ? 'bg-surface font-medium shadow-sm ring-1 ring-black/[0.04]' : 'text-mute hover:text-ink'}">${l}</button>`).join('')}
   </div>`;
 
 const pager = (prev, next, todayAction, label) => `
-  <div class="flex items-center gap-2">
+  <div class="flex items-center gap-1.5">
     <button data-action="${prev}" class="icon-btn" aria-label="Zurück">${icon('left')}</button>
     <button data-action="${todayAction}" class="btn-ghost !px-3 !py-1">Heute</button>
     <button data-action="${next}" class="icon-btn" aria-label="Weiter">${icon('right')}</button>
     ${label ? `<span class="ml-2 text-[15px] font-medium">${label}</span>` : ''}
   </div>`;
 
+const selectPill = (attrs, options) => `
+  <label class="relative inline-flex items-center">
+    <select ${attrs} class="btn-ghost cursor-pointer appearance-none !pr-8 outline-none">${options}</select>
+    <span class="pointer-events-none absolute right-3 text-mute">${icon('down', 'h-3.5 w-3.5', 2.2)}</span>
+  </label>`;
+
 const pageHeader = (title, sub, right = '') => `
-  <section class="flex flex-col gap-5 pb-8 pt-12 md:flex-row md:items-end md:justify-between md:pt-16">
+  <section class="flex flex-col gap-5 pb-8 pt-10 md:flex-row md:items-end md:justify-between md:pt-16">
     <div>
       <h1 class="h-page">${title}</h1>
       ${sub ? `<p class="mt-2 text-lg text-mute md:text-xl">${sub}</p>` : ''}
@@ -370,9 +787,20 @@ const pageHeader = (title, sub, right = '') => `
   </section>`;
 
 const empty = (text, btn = '') => `
-  <div class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-black/10 px-6 py-10 text-center">
-    <p class="text-[15px] text-mute">${text}</p>${btn ? `<div class="mt-4">${btn}</div>` : ''}
+  <div class="flex flex-col items-center justify-center rounded-3xl border border-dashed border-black/10 px-6 py-12 text-center">
+    <div class="mb-3 inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-accent/10 text-accent">${icon('sparkle', 'h-5 w-5')}</div>
+    <p class="max-w-sm text-[15px] text-mute">${text}</p>${btn ? `<div class="mt-5">${btn}</div>` : ''}
   </div>`;
+
+const statTile = (label, value, sub = '', cls = '') => `
+  <div class="tile">
+    <div class="eyebrow">${label}</div>
+    <div class="mt-1.5 text-2xl font-semibold tracking-tight ${cls}">${value}</div>
+    ${sub ? `<div class="mt-0.5 text-xs text-soft">${sub}</div>` : ''}
+  </div>`;
+
+const kindBadge = e => e.kind === 'exam' ? `<span class="badge ml-1.5 bg-neg/10 !px-2 !py-0 align-[1px] text-[10px] text-neg">Prüfung</span>`
+  : e.kind === 'study' ? `<span class="badge ml-1.5 bg-violet/10 !px-2 !py-0 align-[1px] text-[10px] text-violet">Lernen</span>` : '';
 
 function entryRow(e, compact = false) {
   const rec = isRecurring(e);
@@ -383,10 +811,10 @@ function entryRow(e, compact = false) {
   <li class="group flex items-start gap-3 ${compact ? 'py-2' : 'py-3.5'}">
     <button data-action="toggle-entry" data-id="${e.id}" data-date="${e.occ}" class="check ${e.done ? 'on' : ''} ${compact ? '!h-[18px] !w-[18px]' : ''}" aria-label="Erledigt">${icon('check', compact ? 'h-2.5 w-2.5' : 'h-3 w-3', 3)}</button>
     <div class="min-w-0 flex-1">
-      <div class="${compact ? 'text-[13px]' : 'text-[15px]'} font-medium leading-snug ${e.done ? 'text-soft line-through' : ''} break-words">${esc(e.title)}${rec ? `<span class="ml-1.5 inline-block align-[-2px] text-soft" title="${esc(repeatLabel(e.repeat))}">${icon('repeat', compact ? 'h-3 w-3' : 'h-3.5 w-3.5', 2)}</span>` : ''}</div>
+      <div class="${compact ? 'text-[13px]' : 'text-[15px]'} break-words font-medium leading-snug ${e.done ? 'text-soft line-through' : ''}">${esc(e.title)}${compact ? '' : kindBadge(e)}${rec ? `<span class="ml-1.5 inline-block align-[-2px] text-soft" title="${esc(repeatLabel(e.repeat))}">${icon('repeat', compact ? 'h-3 w-3' : 'h-3.5 w-3.5', 2)}</span>` : ''}</div>
       ${meta.length ? `<div class="mt-0.5 ${compact ? 'text-[11px]' : 'text-[13px]'} text-soft">${meta.join(' · ')}</div>` : ''}
     </div>
-    <div class="flex shrink-0 gap-0.5 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100">
+    <div class="flex shrink-0 gap-0.5 md:opacity-0 md:focus-within:opacity-100 md:group-hover:opacity-100">
       <button data-action="edit-entry" data-id="${e.id}" data-date="${e.occ}" class="icon-btn ${compact ? '!h-6 !w-6' : ''}" aria-label="Bearbeiten">${icon('edit', compact ? 'h-3 w-3' : 'h-4 w-4')}</button>
       ${compact ? '' : `<button data-action="del-entry" data-id="${e.id}" data-date="${e.occ}" class="icon-btn hover:!text-neg" aria-label="Löschen">${icon('trash')}</button>`}
     </div>
@@ -403,6 +831,8 @@ function dayList(date) {
   return html;
 }
 
+const habitDot = h => `<span class="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style="background:rgb(var(--${h.color || 'accent'}));box-shadow:0 0 10px rgb(var(--${h.color || 'accent'}) / .7)"></span>`;
+
 /* =====================================================================
    ANSICHT: ÜBERSICHT
    ===================================================================== */
@@ -410,19 +840,45 @@ function viewOverview() {
   const t = todayIso();
   const todays = entriesOn(t);
   const done = todays.filter(e => e.done).length;
+  const st = todayStats(t);
+  const pct = ([a, b]) => b ? a / b : 0;
   const active = db.goals.filter(g => !g.achieved);
-  const avg = active.length ? Math.round(active.reduce((s, g) => s + goalProgress(g), 0) / active.length * 100) : 0;
+  const avg = active.length ? active.reduce((s, g) => s + goalProgress(g), 0) / active.length * 100 : 0;
   const m = txInMonth(t.slice(0, 7));
   const inc = sum(m, 'income'), exp = sum(m, 'expense');
   const upcoming = [];
   for (let i = 1; i <= 7 && upcoming.length < 4; i++) upcoming.push(...entriesOn(iso(addDays(new Date(), i))));
   upcoming.splice(4);
+  const habitsToday = activeHabits().filter(h => scheduled(h, t));
+
+  // Hinweis auf den Wochenrückblick (Sonntag bzw. Montag/Dienstag für die Vorwoche)
+  const thisMon = iso(startOfWeek(new Date())), lastMon = iso(addDays(fromIso(thisMon), -7));
+  const wd = wdIdx(t);
+  const reviewWeek = wd === 6 && !db.reviews.some(r => r.id === 'w' + thisMon) ? thisMon
+    : wd <= 1 && !db.reviews.some(r => r.id === 'w' + lastMon) && db.entries.length ? lastMon : null;
+
+  const legend = (label, [a, b], color) => `
+    <div class="flex items-center gap-3">
+      <span class="h-2.5 w-2.5 rounded-full" style="background:rgb(${color});box-shadow:0 0 10px rgb(${color} / .7)"></span>
+      <div class="flex-1 text-[15px]">${label}</div>
+      <div class="num text-[15px] font-semibold">${b ? `${a}<span class="text-soft">/${b}</span>` : '<span class="text-soft">–</span>'}</div>
+    </div>`;
 
   return `
-  <section class="pb-10 pt-14 md:pt-20">
+  <section class="pb-10 pt-12 md:pt-20">
     <p class="text-lg text-mute md:text-xl">${fmt.long(new Date())}</p>
-    <h1 class="mt-1 text-5xl font-semibold tracking-tightest md:text-7xl">${greeting()}.</h1>
+    <h1 class="h-page mt-1 !text-5xl md:!text-7xl">${greeting()}.</h1>
   </section>
+
+  ${reviewWeek ? `
+  <button data-action="open-review" data-week="${reviewWeek}" class="card mb-5 flex w-full items-center gap-4 text-left !py-5 transition hover:-translate-y-0.5">
+    <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-accent to-violet text-white shadow-[0_8px_20px_-6px_rgb(var(--accent)/0.7)]">${icon('sparkle', 'h-5 w-5')}</span>
+    <div class="min-w-0 flex-1">
+      <div class="font-semibold">Zeit für deinen Wochenrückblick</div>
+      <div class="text-sm text-mute">KW ${isoWeek(fromIso(reviewWeek))} · 3 kurze Fragen, 2 Minuten.</div>
+    </div>
+    <span class="text-accent">${icon('right', 'h-5 w-5', 2)}</span>
+  </button>` : ''}
 
   <div class="grid gap-5 lg:grid-cols-3">
     <!-- Heute -->
@@ -432,16 +888,37 @@ function viewOverview() {
           <div class="eyebrow">Heute</div>
           <div class="mt-1 h-card">${todays.length ? `${done} von ${todays.length} erledigt` : 'Freier Tag'}</div>
         </div>
-        <button data-action="new-entry" data-date="${t}" class="icon-btn !bg-accent !text-white hover:!bg-accent-hover" aria-label="Eintrag hinzufügen">${icon('plus', 'h-4 w-4', 2.2)}</button>
+        <button data-action="new-entry" data-date="${t}" class="icon-btn !bg-accent !text-white shadow-[0_6px_16px_-4px_rgb(var(--accent)/0.6)]" aria-label="Eintrag hinzufügen">${icon('plus', 'h-4 w-4', 2.2)}</button>
       </div>
-      ${todays.length ? `<div class="progress mt-4"><span style="width:${todays.length ? done / todays.length * 100 : 0}%"></span></div>` : ''}
+      ${todays.length ? `<div class="progress mt-4"><span style="width:${done / todays.length * 100}%"></span></div>` : ''}
       <div class="mt-3">${todays.length ? `<ul class="divide-y divide-black/[0.06]">${todays.map(e => entryRow(e)).join('')}</ul>` : `<p class="py-6 text-[15px] text-mute">Für heute ist nichts eingetragen.</p>`}</div>
       ${upcoming.length ? `
         <div class="eyebrow mt-6">Demnächst</div>
         <ul class="mt-2 space-y-2">
-          ${upcoming.map(e => `<li class="flex items-baseline gap-3 text-[14px]"><span class="w-16 shrink-0 text-soft">${fmt.weekday(fromIso(e.occ))} ${fromIso(e.occ).getDate()}.</span><span class="truncate ${e.done ? 'text-soft line-through' : ''}">${esc(e.title)}</span>${e.time ? `<span class="ml-auto shrink-0 text-soft">${e.time}</span>` : ''}</li>`).join('')}
+          ${upcoming.map(e => `<li class="flex items-baseline gap-3 text-[14px]"><span class="w-16 shrink-0 text-soft">${fmt.weekday(fromIso(e.occ))} ${fromIso(e.occ).getDate()}.</span><span class="truncate ${e.done ? 'text-soft line-through' : ''} ${e.kind === 'exam' ? 'font-medium text-neg' : ''}">${esc(e.title)}</span>${e.time ? `<span class="ml-auto shrink-0 text-soft">${e.time}</span>` : ''}</li>`).join('')}
         </ul>` : ''}
       <button data-action="nav" data-view="plan" class="btn-link mt-6">Zum Planer ${icon('right', 'h-3.5 w-3.5', 2)}</button>
+    </div>
+
+    <!-- Aktivität -->
+    <div class="card lg:col-span-2">
+      <div class="eyebrow">Aktivität heute</div>
+      <div class="mt-4 flex flex-col items-center gap-6 sm:flex-row sm:items-center">
+        ${rings([{ pct: pct(st.plan), color: 'var(--pink)' }, { pct: pct(st.habits), color: 'var(--pos)' }, { pct: pct(st.routine), color: 'var(--accent)' }], 140)}
+        <div class="w-full flex-1 space-y-3">
+          ${legend('Tagesplan', st.plan, 'var(--pink)')}
+          ${legend('Gewohnheiten', st.habits, 'var(--pos)')}
+          ${legend('Routinen', st.routine, 'var(--accent)')}
+        </div>
+      </div>
+      ${habitsToday.length ? `
+        <div class="mt-6 flex flex-wrap gap-2">
+          ${habitsToday.map(h => {
+            const on = h.log.includes(t);
+            return `<button data-action="habit-toggle" data-id="${h.id}" data-date="${t}" class="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-medium transition active:scale-95 ${on ? 'text-white' : 'bg-black/[0.05] text-ink hover:bg-black/[0.08]'}" style="${on ? `background:rgb(var(--${h.color}));box-shadow:0 6px 18px -6px rgb(var(--${h.color}) / .8)` : ''}">
+              ${on ? icon('check', 'h-3.5 w-3.5', 3) : habitDot(h)} ${esc(h.name)}</button>`;
+          }).join('')}
+        </div>` : `<button data-action="nav" data-view="routine" class="btn-link mt-6">Gewohnheiten & Routinen einrichten ${icon('right', 'h-3.5 w-3.5', 2)}</button>`}
     </div>
 
     <!-- Ziele -->
@@ -449,9 +926,9 @@ function viewOverview() {
       <div class="flex items-start justify-between">
         <div>
           <div class="eyebrow">Ziele</div>
-          <div class="mt-1 h-card">${active.length ? `${active.length} aktive${active.length === 1 ? 's Ziel' : ' Ziele'} · Ø ${avg} %` : 'Noch keine aktiven Ziele'}</div>
+          <div class="mt-1 h-card">${active.length ? `${active.length} aktive${active.length === 1 ? 's Ziel' : ' Ziele'} · Ø ${Math.round(avg)} %` : 'Noch keine aktiven Ziele'}</div>
         </div>
-        <button data-action="new-goal" class="icon-btn !bg-accent !text-white hover:!bg-accent-hover" aria-label="Ziel hinzufügen">${icon('plus', 'h-4 w-4', 2.2)}</button>
+        <button data-action="new-goal" class="icon-btn !bg-accent !text-white shadow-[0_6px_16px_-4px_rgb(var(--accent)/0.6)]" aria-label="Ziel hinzufügen">${icon('plus', 'h-4 w-4', 2.2)}</button>
       </div>
       <div class="mt-5 space-y-4">
         ${active.length ? active.slice(0, 4).map(g => {
@@ -459,7 +936,7 @@ function viewOverview() {
           return `<div>
             <div class="flex items-baseline justify-between gap-3 text-[15px]">
               <span class="truncate font-medium">${esc(g.title)}</span>
-              <span class="shrink-0 text-sm text-soft">${p} %</span>
+              <span class="num shrink-0 text-sm text-soft">${p} %</span>
             </div>
             <div class="progress mt-2"><span style="width:${p}%"></span></div>
           </div>`;
@@ -469,19 +946,190 @@ function viewOverview() {
     </div>
 
     <!-- Finanzen -->
-    <div class="card bg-ink text-white lg:col-span-2 !bg-ink">
+    <div class="card-hero lg:col-span-3">
       <div class="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
         <div>
-          <div class="text-xs font-semibold uppercase tracking-[0.08em] text-white/50">Kontostand${db.accounts.length > 1 ? ' gesamt' : ''}</div>
-          <div class="mt-1 text-4xl font-semibold tracking-tight md:text-5xl">${fmt.money(balance())}</div>
-          ${db.accounts.length > 1 ? `<div class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-white/60">${db.accounts.map(a => `<span>${esc(a.name)} <span class="text-white">${fmt.money(accountBalance(a))}</span></span>`).join('')}</div>` : ''}
+          <div class="text-[11px] font-semibold uppercase tracking-[0.1em] text-white/50">Kontostand${db.accounts.length > 1 ? ' gesamt' : ''}</div>
+          <div class="mt-1 text-4xl font-semibold tracking-tight md:text-5xl">${cnt(balance(), 'money')}</div>
+          ${db.accounts.length > 1 ? `<div class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-white/60">${db.accounts.map(a => `<span>${esc(a.name)} <span class="num text-white">${fmt.money(accountBalance(a))}</span></span>`).join('')}</div>` : ''}
         </div>
         <div class="flex gap-8 text-sm">
-          <div><div class="text-white/50">Einnahmen ${fmt.month(t.slice(0, 7)).split(' ')[0]}</div><div class="mt-0.5 text-lg font-medium text-[#30d158]">+&nbsp;${fmt.money(inc)}</div></div>
-          <div><div class="text-white/50">Ausgaben ${fmt.month(t.slice(0, 7)).split(' ')[0]}</div><div class="mt-0.5 text-lg font-medium text-[#ff6961]">−&nbsp;${fmt.money(exp)}</div></div>
+          <div><div class="text-white/50">Einnahmen ${fmt.month(t.slice(0, 7)).split(' ')[0]}</div><div class="num mt-0.5 text-lg font-medium text-[#30d158]">+&nbsp;${fmt.money(inc)}</div></div>
+          <div><div class="text-white/50">Ausgaben ${fmt.month(t.slice(0, 7)).split(' ')[0]}</div><div class="num mt-0.5 text-lg font-medium text-[#ff6961]">−&nbsp;${fmt.money(exp)}</div></div>
         </div>
       </div>
-      <button data-action="nav" data-view="finance" class="mt-6 inline-flex items-center gap-1 text-sm font-medium text-[#2997ff] hover:underline">Zu den Finanzen ${icon('right', 'h-3.5 w-3.5', 2)}</button>
+      <div class="mt-6">${areaChart({ points: balanceSeries('days'), height: 90, color: '100 170 255', axisCls: 'text-white/40' })}</div>
+      <button data-action="nav" data-view="finance" class="mt-4 inline-flex items-center gap-1 text-sm font-medium text-[#64b5ff] hover:underline">Zu den Finanzen ${icon('right', 'h-3.5 w-3.5', 2)}</button>
+    </div>
+  </div>`;
+}
+
+/* =====================================================================
+   ANSICHT: ROUTINE (Gewohnheiten · Routinen · Rückblick)
+   ===================================================================== */
+function viewRoutine() {
+  const tab = ui.routineTab || 'habits';
+  const btn = tab === 'habits' ? `<button data-action="new-habit" class="btn-primary">${icon('plus')} Gewohnheit</button>` : '';
+  return `
+  ${pageHeader('Routine.', 'Disziplin ist eine Gewohnheit – Tag für Tag.', btn)}
+  <div class="mb-6 overflow-x-auto no-scrollbar">${segmented([['habits', 'Gewohnheiten'], ['routines', 'Routinen'], ['review', 'Rückblick']], tab, 'routine-tab')}</div>
+  ${tab === 'habits' ? viewHabits() : tab === 'routines' ? viewRoutines() : viewReview()}`;
+}
+
+function viewHabits() {
+  const hs = activeHabits();
+  if (!hs.length) return empty('Lege deine erste Gewohnheit an – z. B. Sport, Lesen oder früh aufstehen. Jeden Tag abhaken und die Serie wachsen lassen.', `<button data-action="new-habit" class="btn-primary">${icon('plus')} Gewohnheit anlegen</button>`);
+  const t = todayIso();
+  const st = todayStats(t).habits;
+  const best = Math.max(0, ...hs.map(habitStreak));
+  return `
+  <div class="card-hero mb-5">
+    <div class="flex flex-col items-center gap-6 sm:flex-row">
+      ${rings([{ pct: st[1] ? st[0] / st[1] : 0, color: '48 209 88' }], 112)}
+      <div class="flex-1 text-center sm:text-left">
+        <div class="text-[11px] font-semibold uppercase tracking-[0.1em] text-white/50">Heute</div>
+        <div class="mt-1 text-3xl font-semibold tracking-tight">${st[1] ? `${st[0]} von ${st[1]} geschafft` : 'Heute ist frei'}</div>
+        <div class="mt-1 text-white/60">${st[1] && st[0] === st[1] ? 'Alles erledigt – stark!' : 'Jeder Haken zählt.'}</div>
+      </div>
+      <div class="text-center">
+        <div class="flex items-center justify-center gap-1 text-[#ff9f0a]">${icon('flame', 'h-7 w-7', 1.8)}<span class="text-4xl font-bold">${cnt(best, 'int')}</span></div>
+        <div class="text-xs text-white/50">längste aktive Serie</div>
+      </div>
+    </div>
+  </div>
+  <div class="grid gap-5 md:grid-cols-2">${hs.map(habitCard).join('')}</div>`;
+}
+
+function habitCard(h) {
+  const t = todayIso(), log = new Set(h.log), c = h.color || 'accent';
+  const streak = habitStreak(h), best = habitBest(h), rate = habitRate(h);
+  const mon = startOfWeek(new Date());
+  const week = Array.from({ length: 7 }, (_, i) => iso(addDays(mon, i)));
+  const ym = t.slice(0, 7), first = fromIso(ym + '-01');
+  const offset = (first.getDay() + 6) % 7, dim = daysInMonth(first.getFullYear(), first.getMonth());
+  return `
+  <article class="card group">
+    <div class="flex items-start justify-between gap-3">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">${habitDot(h)}<h3 class="truncate text-lg font-semibold tracking-tight">${esc(h.name)}</h3></div>
+        <div class="mt-0.5 text-[13px] text-soft">${habitDaysLabel(h)}</div>
+      </div>
+      <div class="flex shrink-0 gap-0.5 md:opacity-0 md:group-hover:opacity-100">
+        <button data-action="edit-habit" data-id="${h.id}" class="icon-btn" aria-label="Bearbeiten">${icon('edit')}</button>
+        <button data-action="del-habit" data-id="${h.id}" class="icon-btn hover:!text-neg" aria-label="Löschen">${icon('trash')}</button>
+      </div>
+    </div>
+
+    <div class="mt-4 flex items-end justify-between">
+      <div class="flex items-center gap-1.5 ${streak ? 'text-warn' : 'text-soft'}">
+        ${icon('flame', 'h-7 w-7', 1.8)}
+        <span class="text-4xl font-bold tracking-tight">${cnt(streak, 'int')}</span>
+        <span class="ml-1 self-end pb-1 text-sm text-soft">${streak === 1 ? 'Tag' : 'Tage'} in Folge</span>
+      </div>
+      <div class="text-right text-xs text-soft">
+        <div>Rekord <span class="num font-semibold text-ink">${best}</span></div>
+        <div>30 Tage <span class="num font-semibold text-ink">${rate == null ? '–' : Math.round(rate * 100) + ' %'}</span></div>
+      </div>
+    </div>
+
+    <div class="mt-5 grid grid-cols-7 gap-1.5">
+      ${week.map((ds, i) => {
+        const on = log.has(ds), sch = scheduled(h, ds), future = ds > t;
+        return `<button ${future ? 'disabled' : ''} data-action="habit-toggle" data-id="${h.id}" data-date="${ds}" class="flex flex-col items-center gap-1 disabled:cursor-default">
+          <span class="text-[10px] font-semibold uppercase ${ds === t ? 'text-ink' : 'text-soft'}">${WD[i]}</span>
+          <span class="flex h-9 w-9 items-center justify-center rounded-full transition active:scale-90 ${on ? 'text-white' : sch && !future ? 'ring-[1.5px] ring-inset ring-black/15 hover:ring-black/30' : 'ring-1 ring-inset ring-black/[0.06] opacity-50'} ${ds === t && !on ? '!ring-2 ring-offset-0' : ''}" style="${on ? `background:rgb(var(--${c}));box-shadow:0 4px 14px -4px rgb(var(--${c}) / .9)` : ds === t ? `--tw-ring-color:rgb(var(--${c}))` : ''}">
+            ${on ? icon('check', 'h-4 w-4', 3) : `<span class="text-[12px] text-soft">${fromIso(ds).getDate()}</span>`}
+          </span>
+        </button>`;
+      }).join('')}
+    </div>
+
+    <div class="mt-5">
+      <div class="mb-2 flex items-baseline justify-between"><span class="eyebrow">${fmt.month(ym)}</span></div>
+      <div class="grid grid-cols-7 gap-1">
+        ${Array.from({ length: offset }, () => '<span></span>').join('')}
+        ${Array.from({ length: dim }, (_, i) => {
+          const ds = `${ym}-${pad(i + 1)}`, on = log.has(ds), sch = scheduled(h, ds) && ds >= habitCreated(h) && ds <= t;
+          return `<span title="${fmt.short(fromIso(ds))}" class="aspect-square rounded-[5px] ${on ? '' : sch ? 'bg-black/[0.08]' : 'bg-black/[0.03]'} ${ds === t ? 'ring-1 ring-black/30' : ''}" style="${on ? `background:rgb(var(--${c}))` : ''}"></span>`;
+        }).join('')}
+      </div>
+    </div>
+  </article>`;
+}
+
+function viewRoutines() {
+  const t = todayIso();
+  return `<div class="grid gap-5 md:grid-cols-2">${db.routines.map(r => {
+    const doneIds = routineDoneIds(r, t), n = r.items.length, p = n ? doneIds.length / n : 0;
+    const streak = routineStreak(r), isMorning = r.id === 'morning';
+    return `
+    <article class="card">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <span class="inline-flex h-11 w-11 items-center justify-center rounded-2xl text-white" style="background:linear-gradient(135deg, rgb(var(--${isMorning ? 'warn' : 'violet'})), rgb(var(--${isMorning ? 'pink' : 'accent'})));box-shadow:0 8px 20px -8px rgb(var(--${isMorning ? 'warn' : 'violet'}))">${icon(isMorning ? 'sun' : 'moon', 'h-5 w-5', 2)}</span>
+          <div>
+            <h3 class="text-lg font-semibold tracking-tight">${esc(r.name)}</h3>
+            <div class="text-[13px] text-soft">${n ? `${doneIds.length}/${n} heute` : 'Noch keine Schritte'}${streak ? ` · <span class="text-warn">${streak} ${streak === 1 ? 'Tag' : 'Tage'} komplett</span>` : ''}</div>
+          </div>
+        </div>
+        ${n ? rings([{ pct: p, color: `var(--${isMorning ? 'warn' : 'violet'})` }], 48) : ''}
+      </div>
+      ${n ? `<ul class="mt-4 divide-y divide-black/[0.06]">${r.items.map(it => {
+        const on = doneIds.includes(it.id);
+        return `<li class="flex items-center gap-3 py-3">
+          <button data-action="routine-toggle" data-id="${r.id}" data-item="${it.id}" class="check ${on ? 'on' : ''}" aria-label="Erledigt">${icon('check', 'h-3 w-3', 3)}</button>
+          <span class="flex-1 text-[15px] ${on ? 'text-soft line-through' : ''}">${esc(it.title)}</span>
+        </li>`;
+      }).join('')}</ul>` : `<p class="mt-4 text-[15px] text-mute">Lege die Schritte deiner ${esc(r.name)} fest. Sie setzt sich jeden Tag automatisch zurück.</p>`}
+      <button data-action="edit-routine" data-id="${r.id}" class="btn-link mt-4">${icon('edit', 'h-3.5 w-3.5', 2)} Schritte ${n ? 'bearbeiten' : 'festlegen'}</button>
+    </article>`;
+  }).join('')}</div>`;
+}
+
+function viewReview() {
+  const mon = ui.reviewWeek || defaultReviewWeek();
+  const sun = iso(addDays(fromIso(mon), 6));
+  const rev = db.reviews.find(r => r.id === 'w' + mon) || {};
+  const s = weekStats(mon);
+  const past = [...db.reviews].sort((a, b) => b.week.localeCompare(a.week));
+  const isFuture = mon > iso(startOfWeek(new Date()));
+  const q = (name, label, ph) => `
+    <div>
+      <label class="label">${label}</label>
+      <textarea name="${name}" rows="3" class="input resize-y leading-relaxed" placeholder="${ph}">${esc(rev[name] || '')}</textarea>
+    </div>`;
+  return `
+  <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+    ${pager('review-prev', 'review-next', 'review-today', `KW ${isoWeek(fromIso(mon))} · ${fmt.dm(fromIso(mon))} – ${fmt.dm(fromIso(sun))}`)}
+    ${rev.updatedAt ? `<span class="badge bg-pos/10 text-pos">${icon('check', 'h-3 w-3', 3)} Gespeichert</span>` : ''}
+  </div>
+  <div class="grid gap-5 lg:grid-cols-3">
+    <div class="space-y-5 lg:col-span-2">
+      <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+        ${statTile('Termine', s.tot ? `${s.done}/${s.tot}` : '–', s.tot ? Math.round(s.done / s.tot * 100) + ' % erledigt' : '')}
+        ${statTile('Gewohnheiten', s.hs ? Math.round(s.hd / s.hs * 100) + ' %' : '–', s.hs ? `${s.hd} von ${s.hs}` : '')}
+        ${statTile('Routinen', `${s.routineDays}/7`, 'Tage komplett')}
+        ${statTile('Saldo', `<span class="num ${s.inc - s.exp >= 0 ? 'text-pos' : 'text-neg'}">${s.inc - s.exp >= 0 ? '+' : '−'}&nbsp;${fmt.money(Math.abs(s.inc - s.exp))}</span>`, s.grades ? `${s.grades} neue Note${s.grades === 1 ? '' : 'n'}` : '')}
+      </div>
+      <form data-form="review" class="card space-y-4">
+        <input type="hidden" name="week" value="${mon}">
+        <div class="h-card">Wie war deine Woche?</div>
+        ${q('good', 'Was lief gut?', 'Worauf bist du stolz?')}
+        ${q('bad', 'Was lief nicht so gut?', 'Was hat dich gebremst?')}
+        ${q('focus', 'Dein Fokus für nächste Woche', 'Eine Sache, die du besser machen willst.')}
+        <div class="flex justify-end"><button class="btn-primary" ${isFuture ? 'disabled' : ''}>${rev.updatedAt ? 'Aktualisieren' : 'Rückblick speichern'}</button></div>
+      </form>
+    </div>
+    <div class="card h-fit">
+      <div class="h-card">Frühere Rückblicke</div>
+      ${past.length ? `<ul class="mt-3 divide-y divide-black/[0.06]">${past.map(r => `
+        <li><button data-action="open-review" data-week="${r.week}" class="w-full py-3 text-left">
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="font-medium ${r.week === mon ? 'text-accent' : ''}">KW ${isoWeek(fromIso(r.week))}</span>
+            <span class="text-xs text-soft">${fmt.short(fromIso(r.week))}</span>
+          </div>
+          ${r.focus ? `<div class="mt-0.5 line-clamp-2 text-sm text-mute">Fokus: ${esc(r.focus)}</div>` : ''}
+        </button></li>`).join('')}</ul>` : `<p class="mt-3 text-[15px] text-mute">Dein erster Rückblick erscheint hier. Ideal: jeden Sonntag.</p>`}
     </div>
   </div>`;
 }
@@ -491,7 +1139,7 @@ function viewOverview() {
    ===================================================================== */
 function viewGoals() {
   const f = ui.goalFilter;
-  let goals = db.goals.filter(g =>
+  const goals = db.goals.filter(g =>
     f === 'achieved' ? g.achieved :
     f === 'short' ? !g.achieved && g.type === 'short' :
     f === 'long' ? !g.achieved && g.type === 'long' : !g.achieved);
@@ -508,7 +1156,7 @@ function goalCard(g) {
   const p = Math.round(goalProgress(g) * 100);
   const doneCount = g.actions.filter(a => a.done).length;
   const typeBadge = g.type === 'long'
-    ? `<span class="badge bg-[#5e5ce6]/10 text-[#5e5ce6]">Langfristig</span>`
+    ? `<span class="badge bg-violet/10 text-violet">Langfristig</span>`
     : `<span class="badge bg-accent/10 text-accent">Kurzfristig</span>`;
   const overdue = g.deadline && !g.achieved && g.deadline < todayIso();
   return `
@@ -521,8 +1169,8 @@ function goalCard(g) {
           ${g.deadline ? `<span class="text-xs ${overdue ? 'text-neg' : 'text-soft'}">bis ${fmt.short(fromIso(g.deadline))}${g.achieved ? '' : ' · ' + daysLeft(g.deadline)}</span>` : ''}
         </div>
         <div class="eyebrow mt-4">Ergebnisziel</div>
-        <h3 class="mt-1 text-2xl font-semibold tracking-tight break-words">${esc(g.title)}</h3>
-        ${g.description ? `<p class="mt-2 text-[15px] leading-relaxed text-mute break-words">${esc(g.description)}</p>` : ''}
+        <h3 class="mt-1 break-words text-2xl font-semibold tracking-tight">${esc(g.title)}</h3>
+        ${g.description ? `<p class="mt-2 break-words text-[15px] leading-relaxed text-mute">${esc(g.description)}</p>` : ''}
       </div>
       <div class="flex shrink-0 gap-0.5">
         <button data-action="toggle-goal" data-id="${g.id}" class="icon-btn ${g.achieved ? '!text-pos' : ''}" title="${g.achieved ? 'Wieder aktiv setzen' : 'Als erreicht markieren'}">${icon('flag')}</button>
@@ -534,7 +1182,7 @@ function goalCard(g) {
     <div class="mt-6">
       <div class="mb-2 flex items-baseline justify-between text-sm">
         <span class="text-mute">Fortschritt</span>
-        <span class="font-medium">${p} %</span>
+        <span class="num font-medium">${p} %</span>
       </div>
       <div class="progress"><span style="width:${p}%"></span></div>
     </div>
@@ -545,8 +1193,8 @@ function goalCard(g) {
         ${g.actions.map(a => `
           <li class="group flex items-start gap-3 py-2.5">
             <button data-action="toggle-action" data-goal="${g.id}" data-id="${a.id}" class="check ${a.done ? 'on' : ''}" aria-label="Erledigt">${icon('check', 'h-3 w-3', 3)}</button>
-            <span class="flex-1 text-[15px] leading-snug break-words ${a.done ? 'text-soft line-through' : ''}">${esc(a.title)}</span>
-            <button data-action="del-action" data-goal="${g.id}" data-id="${a.id}" class="icon-btn !h-7 !w-7 md:opacity-0 md:group-hover:opacity-100 hover:!text-neg" aria-label="Entfernen">${icon('close', 'h-3.5 w-3.5')}</button>
+            <span class="flex-1 break-words text-[15px] leading-snug ${a.done ? 'text-soft line-through' : ''}">${esc(a.title)}</span>
+            <button data-action="del-action" data-goal="${g.id}" data-id="${a.id}" class="icon-btn !h-7 !w-7 hover:!text-neg md:opacity-0 md:group-hover:opacity-100" aria-label="Entfernen">${icon('close', 'h-3.5 w-3.5')}</button>
           </li>`).join('')}
       </ul>` : `<p class="mt-2 text-sm text-soft">Was musst du konkret tun, um dieses Ziel zu erreichen?</p>`}
       <form data-form="add-action" data-goal="${g.id}" class="mt-3 flex gap-2">
@@ -558,14 +1206,14 @@ function goalCard(g) {
 }
 
 /* =====================================================================
-   ANSICHT: PLANER (Tag / Woche)
+   ANSICHT: PLANER (Tag / Woche / Monat)
    ===================================================================== */
 function viewPlan() {
   const mode = ui.planMode;
-  const right = `${segmented([['day', 'Tag'], ['week', 'Woche']], mode, 'plan-mode')}
+  const right = `${segmented([['day', 'Tag'], ['week', 'Woche'], ['month', 'Monat']], mode, 'plan-mode')}
     <button data-action="new-entry" data-date="${ui.planDate}" class="btn-primary">${icon('plus')} Eintrag</button>`;
-  return pageHeader('Planer.', mode === 'day' ? 'Dein Tag, Schritt für Schritt.' : 'Deine Woche auf einen Blick.', right)
-    + (mode === 'day' ? viewDay() : viewWeek());
+  const sub = { day: 'Dein Tag, Schritt für Schritt.', week: 'Deine Woche auf einen Blick.', month: 'Alle Termine im Überblick.' }[mode];
+  return pageHeader('Planer.', sub, right) + (mode === 'day' ? viewDay() : mode === 'week' ? viewWeek() : viewMonth());
 }
 
 function viewDay() {
@@ -584,7 +1232,7 @@ function viewDay() {
           <div class="eyebrow">${ui.planDate === todayIso() ? 'Heute' : fmt.weekdayLong(d)}</div>
           <h2 class="mt-1 text-3xl font-semibold tracking-tight">${fmt.dayMonth(d)}</h2>
         </div>
-        ${list.length ? `<span class="text-sm text-soft">${done}/${list.length} erledigt</span>` : ''}
+        ${list.length ? `<span class="num text-sm text-soft">${done}/${list.length} erledigt</span>` : ''}
       </div>
       ${list.length ? `<div class="progress mt-4"><span style="width:${done / list.length * 100}%"></span></div>` : ''}
       <div class="mt-4">${dayList(ui.planDate)}</div>
@@ -617,7 +1265,7 @@ function viewWeek() {
     ${days.map(d => {
       const ds = iso(d), list = entriesOn(ds), isToday = ds === t;
       return `
-      <div class="flex min-h-[180px] flex-col rounded-2xl bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ${isToday ? 'ring-2 ring-accent/60' : ''}">
+      <div class="flex min-h-[180px] flex-col rounded-2xl bg-surface p-3.5 ring-1 ring-black/[0.05] ${isToday ? '!ring-2 !ring-accent/70 shadow-[0_10px_30px_-12px_rgb(var(--accent)/0.5)]' : ''}">
         <div class="flex items-center justify-between">
           <button data-action="open-day" data-date="${ds}" class="text-left">
             <div class="text-[11px] font-semibold uppercase tracking-wider ${isToday ? 'text-accent' : 'text-soft'}">${fmt.weekday(d)}</div>
@@ -626,44 +1274,39 @@ function viewWeek() {
           <button data-action="new-entry" data-date="${ds}" class="icon-btn !h-7 !w-7" aria-label="Eintrag hinzufügen">${icon('plus', 'h-3.5 w-3.5', 2)}</button>
         </div>
         <ul class="mt-2 flex-1">${list.map(e => entryRow(e, true)).join('')}</ul>
-        ${!list.length ? `<div class="flex-1"></div>` : ''}
       </div>`;
     }).join('')}
   </div>`;
 }
 
-/* =====================================================================
-   ANSICHT: KALENDER
-   ===================================================================== */
-function viewCalendar() {
-  const first = fromIso(ui.calMonth + '-01');
+function viewMonth() {
+  const ym = ui.planDate.slice(0, 7);
+  const first = fromIso(ym + '-01');
   const gridStart = startOfWeek(first);
   const t = todayIso();
   const cells = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i));
-  const sel = fromIso(ui.calSel);
-  const wd = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-
+  const sel = fromIso(ui.planDate);
+  const pill = e => e.kind === 'exam' ? 'bg-neg/10 text-neg' : e.kind === 'study' ? 'bg-violet/10 text-violet' : 'bg-accent/10 text-accent';
   return `
-  ${pageHeader('Kalender.', 'Alle Termine im Überblick.', `<button data-action="new-entry" data-date="${ui.calSel}" class="btn-primary">${icon('plus')} Termin</button>`)}
   <div class="grid gap-5 lg:grid-cols-3">
     <div class="card !p-4 md:!p-6 lg:col-span-2">
       <div class="mb-4 flex items-center justify-between">
-        <h2 class="text-2xl font-semibold capitalize tracking-tight">${fmt.month(ui.calMonth)}</h2>
-        ${pager('cal-prev', 'cal-next', 'cal-today')}
+        <h2 class="text-2xl font-semibold capitalize tracking-tight">${fmt.month(ym)}</h2>
+        ${pager('plan-prev', 'plan-next', 'plan-today')}
       </div>
-      <div class="grid grid-cols-7 pb-2 text-center text-[11px] font-semibold uppercase tracking-wider text-soft">${wd.map(w => `<div>${w}</div>`).join('')}</div>
+      <div class="grid grid-cols-7 pb-2 text-center text-[11px] font-semibold uppercase tracking-wider text-soft">${WD.map(w => `<div>${w}</div>`).join('')}</div>
       <div class="grid grid-cols-7 gap-1">
         ${cells.map(d => {
           const ds = iso(d), inMonth = d.getMonth() === first.getMonth();
-          const list = entriesOn(ds), isToday = ds === t, isSel = ds === ui.calSel;
+          const list = entriesOn(ds), isToday = ds === t, isSel = ds === ui.planDate;
           return `
-          <button data-action="cal-select" data-date="${ds}" class="flex min-h-[64px] flex-col items-stretch rounded-xl p-1.5 text-left transition md:min-h-[92px] ${isSel ? 'bg-accent/[0.08]' : 'hover:bg-black/[0.03]'} ${inMonth ? '' : 'opacity-35'}">
-            <span class="mx-auto inline-flex h-7 w-7 items-center justify-center rounded-full text-sm md:mx-0 ${isToday ? 'bg-accent font-semibold text-white' : isSel ? 'font-semibold text-accent' : ''}">${d.getDate()}</span>
+          <button data-action="plan-select" data-date="${ds}" class="flex min-h-[64px] flex-col items-stretch rounded-xl p-1.5 text-left transition md:min-h-[92px] ${isSel ? 'bg-accent/[0.1]' : 'hover:bg-black/[0.04]'} ${inMonth ? '' : 'opacity-35'}">
+            <span class="mx-auto inline-flex h-7 w-7 items-center justify-center rounded-full text-sm md:mx-0 ${isToday ? 'bg-accent font-semibold text-white shadow-[0_4px_12px_-2px_rgb(var(--accent)/0.7)]' : isSel ? 'font-semibold text-accent' : ''}">${d.getDate()}</span>
             <span class="mt-1 hidden space-y-0.5 md:block">
-              ${list.slice(0, 2).map(e => `<span class="block truncate rounded-md bg-accent/10 px-1.5 py-0.5 text-[11px] ${e.done ? 'text-soft line-through' : 'text-accent'}">${e.time ? e.time + ' ' : ''}${esc(e.title)}</span>`).join('')}
+              ${list.slice(0, 2).map(e => `<span class="block truncate rounded-md px-1.5 py-0.5 text-[11px] ${e.done ? 'bg-black/[0.04] text-soft line-through' : pill(e)}">${e.time ? e.time + ' ' : ''}${esc(e.title)}</span>`).join('')}
               ${list.length > 2 ? `<span class="block px-1.5 text-[11px] text-soft">+${list.length - 2} weitere</span>` : ''}
             </span>
-            ${list.length ? `<span class="mx-auto mt-1 flex gap-0.5 md:hidden">${list.slice(0, 3).map(() => `<span class="h-1 w-1 rounded-full bg-accent"></span>`).join('')}</span>` : ''}
+            ${list.length ? `<span class="mx-auto mt-1 flex gap-0.5 md:hidden">${list.slice(0, 3).map(e => `<span class="h-1 w-1 rounded-full ${e.kind === 'exam' ? 'bg-neg' : 'bg-accent'}"></span>`).join('')}</span>` : ''}
           </button>`;
         }).join('')}
       </div>
@@ -672,180 +1315,79 @@ function viewCalendar() {
     <div class="card h-fit">
       <div class="flex items-start justify-between">
         <div>
-          <div class="eyebrow">${ui.calSel === t ? 'Heute' : fmt.weekdayLong(sel)}</div>
+          <div class="eyebrow">${ui.planDate === t ? 'Heute' : fmt.weekdayLong(sel)}</div>
           <h2 class="mt-1 text-2xl font-semibold tracking-tight">${fmt.dayMonth(sel)}</h2>
         </div>
-        <button data-action="new-entry" data-date="${ui.calSel}" class="icon-btn !bg-accent !text-white hover:!bg-accent-hover" aria-label="Termin hinzufügen">${icon('plus', 'h-4 w-4', 2.2)}</button>
+        <button data-action="new-entry" data-date="${ui.planDate}" class="icon-btn !bg-accent !text-white" aria-label="Termin hinzufügen">${icon('plus', 'h-4 w-4', 2.2)}</button>
       </div>
-      <div class="mt-4">${dayList(ui.calSel)}</div>
-      <button data-action="open-day" data-date="${ui.calSel}" class="btn-link mt-5">Im Tagesplan öffnen ${icon('right', 'h-3.5 w-3.5', 2)}</button>
+      <div class="mt-4">${dayList(ui.planDate)}</div>
+      <button data-action="open-day" data-date="${ui.planDate}" class="btn-link mt-5">Im Tagesplan öffnen ${icon('right', 'h-3.5 w-3.5', 2)}</button>
     </div>
   </div>`;
 }
 
 /* =====================================================================
-   ANSICHT: FINANZEN
+   ANSICHT: SCHULE (Noten · Prüfungen · Notizen · To-dos)
    ===================================================================== */
-function viewFinance() {
-  const ym = ui.finMonth;
-  const list = txInMonth(ym);
-  const inc = sum(list, 'income'), exp = sum(list, 'expense'), net = inc - exp;
-
-  return `
-  ${pageHeader('Finanzen.', 'Konten, Einnahmen und Ausgaben.', `
-    <label class="relative inline-flex items-center" title="Währung ändern">
-      <span class="sr-only">Währung</span>
-      <select data-change="currency" class="btn-ghost cursor-pointer appearance-none !pr-8 outline-none">${currencyOptions(true)}</select>
-      <span class="pointer-events-none absolute right-3 text-mute">${icon('arrowDown', 'h-3 w-3', 2.2)}</span>
-    </label>
-    <button data-action="new-tx" data-type="income" class="btn-ghost">${icon('arrowDown')} Einnahme</button>
-    <button data-action="new-tx" data-type="expense" class="btn-primary">${icon('arrowUp')} Ausgabe</button>`)}
-
-  <div class="grid gap-5 md:grid-cols-3">
-    <div class="card !bg-ink text-white">
-      <div class="text-xs font-semibold uppercase tracking-[0.08em] text-white/50">Gesamt · ${db.accounts.length} ${db.accounts.length === 1 ? 'Konto' : 'Konten'}</div>
-      <div class="mt-2 text-4xl font-semibold tracking-tight">${fmt.money(balance())}</div>
-    </div>
-    <div class="card">
-      <div class="eyebrow">Einnahmen · <span class="capitalize">${fmt.month(ym)}</span></div>
-      <div class="mt-2 text-3xl font-semibold tracking-tight text-pos">+&nbsp;${fmt.money(inc)}</div>
-    </div>
-    <div class="card">
-      <div class="eyebrow">Ausgaben · <span class="capitalize">${fmt.month(ym)}</span></div>
-      <div class="mt-2 text-3xl font-semibold tracking-tight text-neg">−&nbsp;${fmt.money(exp)}</div>
-      <div class="mt-2 text-sm text-soft">Saldo Monat: <span class="font-medium ${net >= 0 ? 'text-pos' : 'text-neg'}">${net >= 0 ? '+' : '−'}&nbsp;${fmt.money(Math.abs(net))}</span></div>
-    </div>
-  </div>
-
-  <div class="mb-4 mt-10 flex items-center justify-between">
-    <h2 class="text-2xl font-semibold tracking-tight">Konten</h2>
-    <button data-action="new-account" class="btn-link">${icon('plus', 'h-3.5 w-3.5', 2)} Konto hinzufügen</button>
-  </div>
-  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-    ${db.accounts.map(a => {
-      const b = accountBalance(a);
-      return `
-      <div class="card group !p-5">
-        <div class="flex items-start justify-between gap-2">
-          <div class="min-w-0 truncate text-[15px] font-medium">${esc(a.name)}</div>
-          <div class="-mr-1.5 -mt-1 flex shrink-0 md:opacity-0 md:group-hover:opacity-100">
-            <button data-action="edit-account" data-id="${a.id}" class="icon-btn !h-7 !w-7" aria-label="Bearbeiten">${icon('edit', 'h-3.5 w-3.5')}</button>
-            <button data-action="del-account" data-id="${a.id}" class="icon-btn !h-7 !w-7 hover:!text-neg" aria-label="Löschen">${icon('trash', 'h-3.5 w-3.5')}</button>
-          </div>
-        </div>
-        <div class="mt-3 text-2xl font-semibold tracking-tight ${b < 0 ? 'text-neg' : ''}">${fmt.money(b)}</div>
-      </div>`;
-    }).join('')}
-    <button data-action="new-account" class="flex min-h-[104px] items-center justify-center gap-1.5 rounded-3xl border border-dashed border-black/15 text-sm font-medium text-mute transition hover:border-accent hover:text-accent">${icon('plus')} Neues Konto</button>
-  </div>
-
-  <div class="card mt-10">
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <h2 class="text-2xl font-semibold capitalize tracking-tight">${fmt.month(ym)}</h2>
-      ${pager('fin-prev', 'fin-next', 'fin-today')}
-    </div>
-    ${list.length ? `<ul class="divide-y divide-black/[0.06]">
-      ${list.map(tx => `
-        <li class="group flex items-center gap-4 py-3.5">
-          <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${tx.type === 'income' ? 'bg-pos/10 text-pos' : 'bg-neg/10 text-neg'}">${icon(tx.type === 'income' ? 'arrowDown' : 'arrowUp')}</span>
-          <div class="min-w-0 flex-1">
-            <div class="truncate text-[15px] font-medium">${esc(tx.category || (tx.type === 'income' ? 'Einnahme' : 'Ausgabe'))}</div>
-            <div class="truncate text-[13px] text-soft">${fmt.short(fromIso(tx.date))}${db.accounts.length > 1 ? ' · ' + esc(accountName(tx.accountId)) : ''}${tx.note ? ' · ' + esc(tx.note) : ''}</div>
-          </div>
-          <div class="shrink-0 text-[15px] font-semibold ${tx.type === 'income' ? 'text-pos' : 'text-ink'}">${tx.type === 'income' ? '+' : '−'}&nbsp;${fmt.money(tx.amount)}</div>
-          <div class="flex shrink-0 gap-0.5 md:opacity-0 md:group-hover:opacity-100">
-            <button data-action="edit-tx" data-id="${tx.id}" class="icon-btn" aria-label="Bearbeiten">${icon('edit')}</button>
-            <button data-action="del-tx" data-id="${tx.id}" class="icon-btn hover:!text-neg" aria-label="Löschen">${icon('trash')}</button>
-          </div>
-        </li>`).join('')}
-    </ul>` : empty('Keine Buchungen in diesem Monat.')}
-  </div>`;
-}
-
-/* =====================================================================
-   MODALE / FORMULARE
-   ===================================================================== */
-/* =====================================================================
-   ANSICHT: SCHULE (Noten · Notizen · To-dos)
-   ===================================================================== */
-function schoolYear() {
-  const ys = db.schoolYears;
-  if (!ys.length) return null;
-  return ys.find(y => y.id === ui.schoolYear) || ys.find(y => y.current) || ys[ys.length - 1];
-}
-const weightOf = g => Number(g.weight) > 0 ? Number(g.weight) : 1;
-function gradeAvg(list) {
-  const w = list.reduce((s, g) => s + weightOf(g), 0);
-  return w ? list.reduce((s, g) => s + Number(g.grade) * weightOf(g), 0) / w : null;
-}
-const fmtAvg = n => n == null ? '–' : n.toFixed(2);
-const fmtGrade = n => String(Number(n));
-const gradeTone = n => n == null ? 'text-soft' : n < 4 ? 'text-neg' : n >= 5 ? 'text-pos' : 'text-ink';
-const allSubjects = () => [...new Set([...db.grades, ...db.notes, ...db.todos].map(x => x.subject).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const subjectList = () => `<datalist id="subj-list">${allSubjects().map(s => `<option value="${esc(s)}">`).join('')}</datalist>`;
-
-function subjectsOf(yearId) {
-  const map = {};
-  db.grades.filter(g => g.yearId === yearId).forEach(g => (map[g.subject] ||= []).push(g));
-  return Object.entries(map)
-    .sort((a, b) => a[0].localeCompare(b[0], 'de'))
-    .map(([name, grades]) => ({
-      name,
-      grades: grades.sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.createdAt - b.createdAt),
-      avg: gradeAvg(grades),
-    }));
-}
-
 function viewSchool() {
   const tab = ui.schoolTab || 'grades';
   const y = schoolYear();
   const btn = {
-    grades: y ? `<button data-action="new-grade" class="btn-primary">${icon('plus')} Note</button>` : '',
+    grades: y ? `<button data-action="new-grade" class="btn-primary">${icon('plus')} ${sysOf(y).higherBetter ? 'Punkte' : 'Note'}</button>` : '',
+    exams: `<button data-action="new-exam" class="btn-primary">${icon('plus')} Prüfung</button>`,
     notes: `<button data-action="new-note" class="btn-primary">${icon('plus')} Notiz</button>`,
     todos: `<button data-action="new-todo" class="btn-primary">${icon('plus')} Aufgabe</button>`,
   }[tab];
   return `
-  ${pageHeader('Schule.', 'Noten, Notizen und Aufgaben.', btn)}
-  <div class="mb-6 overflow-x-auto no-scrollbar">${segmented([['grades', 'Noten'], ['notes', 'Notizen'], ['todos', 'To-dos']], tab, 'school-tab')}</div>
-  ${tab === 'grades' ? viewGrades(y) : tab === 'notes' ? viewNotes() : viewTodos()}`;
+  ${pageHeader('Schule.', 'Noten, Prüfungen, Notizen und Aufgaben.', btn)}
+  <div class="mb-6 overflow-x-auto no-scrollbar">${segmented([['grades', 'Noten'], ['exams', 'Prüfungen'], ['notes', 'Notizen'], ['todos', 'To-dos']], tab, 'school-tab')}</div>
+  ${tab === 'grades' ? viewGrades(y) : tab === 'exams' ? viewExams() : tab === 'notes' ? viewNotes() : viewTodos()}`;
 }
 
 function viewGrades(y) {
-  if (!y) return empty('Lege dein erstes Schuljahr an, um Noten einzutragen.', `<button data-action="new-year" class="btn-primary">${icon('plus')} Schuljahr anlegen</button>`);
+  if (!y) return empty('Lege dein erstes Schuljahr an – als Kursstufe (Punkte 0–15) oder mit Noten 1–6.', `<button data-action="new-year" class="btn-primary">${icon('plus')} Schuljahr anlegen</button>`);
+  const sys = sysOf(y);
   const subs = subjectsOf(y.id);
-  const avgs = subs.map(s => s.avg).filter(v => v != null);
-  const total = avgs.length ? avgs.reduce((a, b) => a + b, 0) / avgs.length : null;
+  const total = yearAverage(y.id);
   const count = subs.reduce((s, x) => s + x.grades.length, 0);
+  const timeline = yearAverageTimeline(y.id);
+  const bestSub = subs.filter(s => s.avg != null).sort((a, b) => sys.higherBetter ? b.avg - a.avg : a.avg - b.avg)[0];
   return `
   <div class="mb-5 flex flex-wrap items-center gap-2">
-    <label class="relative inline-flex items-center">
-      <span class="sr-only">Schuljahr</span>
-      <select data-change="school-year" class="btn-ghost cursor-pointer appearance-none !pr-8 outline-none">
-        ${db.schoolYears.map(x => `<option value="${x.id}" ${x.id === y.id ? 'selected' : ''}>${esc(x.name)}${x.current ? ' (aktuell)' : ''}</option>`).join('')}
-      </select>
-      <span class="pointer-events-none absolute right-3 text-mute">${icon('arrowDown', 'h-3 w-3', 2.2)}</span>
-    </label>
+    ${selectPill('data-change="school-year" aria-label="Schuljahr"', db.schoolYears.map(x => `<option value="${x.id}" ${x.id === y.id ? 'selected' : ''}>${esc(x.name)}${x.current ? ' (aktuell)' : ''}</option>`).join(''))}
+    <span class="badge ${sys.higherBetter ? 'bg-violet/10 text-violet' : 'bg-accent/10 text-accent'}">${sys.name}</span>
     <button data-action="edit-year" data-id="${y.id}" class="icon-btn" title="Schuljahr bearbeiten">${icon('edit')}</button>
     <button data-action="del-year" data-id="${y.id}" class="icon-btn hover:!text-neg" title="Schuljahr löschen">${icon('trash')}</button>
     <button data-action="new-year" class="btn-link ml-auto">${icon('plus', 'h-3.5 w-3.5', 2)} Schuljahr hinzufügen</button>
   </div>
 
-  <div class="grid gap-5 md:grid-cols-3">
-    <div class="card !bg-ink text-white">
-      <div class="text-xs font-semibold uppercase tracking-[0.08em] text-white/50">Gesamtschnitt</div>
-      <div class="mt-2 text-5xl font-semibold tracking-tight">${fmtAvg(total)}</div>
-      <div class="mt-2 text-sm text-white/50">Durchschnitt aller Fächer · ${esc(y.name)}</div>
+  <div class="grid gap-5 lg:grid-cols-3">
+    <div class="card-hero">
+      <div class="text-[11px] font-semibold uppercase tracking-[0.1em] text-white/50">Gesamtschnitt</div>
+      <div class="glow-text mt-2 text-6xl font-bold tracking-tight">${total == null ? '–' : cnt(total, sys.dec === 1 ? 'd1' : 'd2')}</div>
+      <div class="mt-1 text-white/60">${sys.higherBetter ? (total == null ? 'Punkte' : `Punkte · ≈ Note ${numDE(pointsToGrade(total), 1)}`) : 'Durchschnitt aller Fächer'}</div>
+      <div class="mt-5 grid grid-cols-2 gap-3 text-sm">
+        <div class="rounded-2xl bg-white/[0.07] p-3"><div class="text-white/50">Fächer</div><div class="num text-xl font-semibold">${subs.length}</div></div>
+        <div class="rounded-2xl bg-white/[0.07] p-3"><div class="text-white/50">${sys.higherBetter ? 'Ergebnisse' : 'Noten'}</div><div class="num text-xl font-semibold">${count}</div></div>
+      </div>
     </div>
-    <div class="card"><div class="eyebrow">Fächer</div><div class="mt-2 text-4xl font-semibold tracking-tight">${subs.length}</div></div>
-    <div class="card"><div class="eyebrow">Noten</div><div class="mt-2 text-4xl font-semibold tracking-tight">${count}</div></div>
+    <div class="card lg:col-span-2">
+      <div class="flex items-baseline justify-between">
+        <div><div class="eyebrow">Verlauf</div><div class="mt-1 h-card">Gesamtschnitt über die Zeit</div></div>
+        ${bestSub ? `<div class="text-right text-sm text-soft">Stärkstes Fach<div class="font-semibold text-ink">${esc(bestSub.name)}</div></div>` : ''}
+      </div>
+      <div class="mt-5">${timeline.length >= 2
+        ? areaChart({ points: timeline.map(p => ({ ...p, tip: `Ø ${fmtAvg(p.y, sys)}` })), height: 170, color: 'var(--violet)', invert: !sys.higherBetter, domain: sys.higherBetter ? [0, 15] : [1, 6] })
+        : `<p class="py-10 text-center text-[15px] text-mute">Ab zwei Einträgen siehst du hier deine Entwicklung.</p>`}</div>
+    </div>
   </div>
 
   ${subs.length
-    ? `<div class="mt-5 grid gap-5 md:grid-cols-2">${subs.map(subjectCard).join('')}</div>`
-    : `<div class="mt-5">${empty('Noch keine Noten in diesem Schuljahr.', `<button data-action="new-grade" class="btn-primary">${icon('plus')} Erste Note eintragen</button>`)}</div>`}`;
+    ? `<div class="mt-5 grid gap-5 md:grid-cols-2">${subs.map(s => subjectCard(s, sys)).join('')}</div>`
+    : `<div class="mt-5">${empty(`Noch keine ${sys.higherBetter ? 'Punkte' : 'Noten'} in diesem Schuljahr.`, `<button data-action="new-grade" class="btn-primary">${icon('plus')} Ersten Eintrag hinzufügen</button>`)}</div>`}`;
 }
 
-function subjectCard(s) {
+function subjectCard(s, sys) {
   return `
   <div class="card">
     <div class="flex items-start justify-between gap-3">
@@ -854,26 +1396,83 @@ function subjectCard(s) {
         <h3 class="mt-1 break-words text-xl font-semibold tracking-tight">${esc(s.name)}</h3>
       </div>
       <div class="shrink-0 text-right">
-        <div class="text-3xl font-semibold tracking-tight ${gradeTone(s.avg)}">${fmtAvg(s.avg)}</div>
-        <div class="text-xs text-soft">Schnitt</div>
+        <div class="num text-3xl font-bold tracking-tight ${gradeTone(s.avg, sys)}">${fmtAvg(s.avg, sys)}</div>
+        <div class="text-xs text-soft">${sys.higherBetter && s.avg != null ? `Ø Punkte · ≈ ${numDE(pointsToGrade(s.avg), 1)}` : 'Schnitt'}</div>
       </div>
     </div>
-    <ul class="mt-4 divide-y divide-black/[0.06]">
+    ${s.grades.length >= 2 ? `<div class="mt-4">${areaChart({ points: s.grades.map(g => ({ y: Number(g.grade), label: '', tip: `${fmtG(g.grade)} ${sys.higherBetter ? 'P.' : ''}`, sub: g.label || (g.date ? fmt.short(fromIso(g.date)) : '') })), height: 54, color: 'var(--accent)', invert: !sys.higherBetter, domain: sys.higherBetter ? [0, 15] : [1, 6], axis: false })}</div>` : ''}
+    <ul class="mt-3 divide-y divide-black/[0.06]">
       ${s.grades.map(g => `
         <li class="group flex items-center gap-3 py-2.5">
           <div class="min-w-0 flex-1">
-            <div class="truncate text-[15px]">${esc(g.label || 'Note')}</div>
-            <div class="text-[13px] text-soft">${g.date ? fmt.short(fromIso(g.date)) : ''}${weightOf(g) !== 1 ? ` · Gewichtung ${weightOf(g)}` : ''}</div>
+            <div class="truncate text-[15px]">${esc(g.label || (sys.higherBetter ? 'Ergebnis' : 'Note'))}</div>
+            <div class="text-[13px] text-soft">${g.date ? fmt.short(fromIso(g.date)) : ''}${weightOf(g) !== 1 ? ` · Gewichtung ${fmtG(weightOf(g))}` : ''}</div>
           </div>
           <div class="flex shrink-0 gap-0.5 md:opacity-0 md:group-hover:opacity-100">
             <button data-action="edit-grade" data-id="${g.id}" class="icon-btn !h-7 !w-7" aria-label="Bearbeiten">${icon('edit', 'h-3.5 w-3.5')}</button>
             <button data-action="del-grade" data-id="${g.id}" class="icon-btn !h-7 !w-7 hover:!text-neg" aria-label="Löschen">${icon('trash', 'h-3.5 w-3.5')}</button>
           </div>
-          <span class="w-12 shrink-0 text-right text-lg font-semibold ${gradeTone(Number(g.grade))}">${fmtGrade(g.grade)}</span>
+          <span class="num w-12 shrink-0 text-right text-lg font-semibold ${gradeTone(Number(g.grade), sys)}">${fmtG(g.grade)}</span>
         </li>`).join('')}
     </ul>
-    <button data-action="new-grade" data-subject="${esc(s.name)}" class="btn-link mt-3">${icon('plus', 'h-3.5 w-3.5', 2)} Note hinzufügen</button>
+    <div class="mt-3 flex flex-wrap items-center gap-4">
+      <button data-action="new-grade" data-subject="${esc(s.name)}" class="btn-link">${icon('plus', 'h-3.5 w-3.5', 2)} Hinzufügen</button>
+      <button data-action="grade-calc" data-subject="${esc(s.name)}" class="btn-link">${icon('calc', 'h-3.5 w-3.5', 2)} Notenrechner</button>
+    </div>
   </div>`;
+}
+
+function viewExams() {
+  const t = todayIso();
+  const up = db.exams.filter(e => e.date >= t).sort((a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || ''));
+  const past = db.exams.filter(e => e.date < t).sort((a, b) => b.date.localeCompare(a.date));
+  if (!db.exams.length) return empty('Trag deine nächsten Prüfungen ein – mit Countdown und automatischem Lernplan im Planer.', `<button data-action="new-exam" class="btn-primary">${icon('plus')} Prüfung eintragen</button>`);
+  const examCard = (ex, i) => {
+    const d = diffDays(ex.date);
+    const study = db.entries.filter(e => e.examId === ex.id && e.kind === 'study');
+    const sd = study.filter(e => e.done).length;
+    const hot = d <= 3;
+    return `
+    <article class="${i === 0 ? 'card-hero md:col-span-2' : 'card'} group">
+      <div class="flex items-start gap-5">
+        <div class="shrink-0 text-center">
+          <div class="text-5xl font-bold tracking-tight ${i === 0 ? 'glow-text' : hot ? 'text-neg' : 'text-accent'}">${d === 0 ? '!' : d}</div>
+          <div class="text-xs ${i === 0 ? 'text-white/60' : 'text-soft'}">${d === 0 ? 'heute' : d === 1 ? 'Tag' : 'Tage'}</div>
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="text-[11px] font-semibold uppercase tracking-[0.1em] ${i === 0 ? 'text-white/50' : 'text-soft'}">${esc(ex.subject)}</div>
+          <h3 class="mt-0.5 break-words text-xl font-semibold tracking-tight">${esc(ex.title || 'Prüfung')}</h3>
+          <div class="mt-0.5 text-sm ${i === 0 ? 'text-white/60' : 'text-soft'}">${fmt.weekdayLong(fromIso(ex.date))}, ${fmt.short(fromIso(ex.date))}${ex.time ? ' · ' + ex.time : ''}</div>
+          ${study.length ? `
+            <div class="mt-4 flex items-center gap-3">
+              <div class="h-1.5 flex-1 overflow-hidden rounded-full ${i === 0 ? 'bg-white/15' : 'bg-black/[0.07]'}"><span class="block h-full rounded-full bg-gradient-to-r from-violet to-accent" style="width:${sd / study.length * 100}%"></span></div>
+              <span class="num text-xs ${i === 0 ? 'text-white/70' : 'text-soft'}">${sd}/${study.length} Lerneinheiten</span>
+            </div>` : ''}
+        </div>
+        <div class="flex shrink-0 gap-0.5 md:opacity-0 md:group-hover:opacity-100">
+          <button data-action="edit-exam" data-id="${ex.id}" class="icon-btn ${i === 0 ? '!text-white/60 hover:!bg-white/10' : ''}" aria-label="Bearbeiten">${icon('edit')}</button>
+          <button data-action="del-exam" data-id="${ex.id}" class="icon-btn ${i === 0 ? '!text-white/60 hover:!bg-white/10' : 'hover:!text-neg'}" aria-label="Löschen">${icon('trash')}</button>
+        </div>
+      </div>
+    </article>`;
+  };
+  return `
+  ${up.length ? `<div class="grid gap-5 md:grid-cols-2">${up.map(examCard).join('')}</div>` : `<p class="text-[15px] text-mute">Keine anstehenden Prüfungen.</p>`}
+  ${past.length ? `
+    <div class="card mt-5">
+      <div class="h-card">Vergangen</div>
+      <ul class="mt-2 divide-y divide-black/[0.06]">${past.map(ex => {
+        const has = db.grades.some(g => g.examId === ex.id);
+        return `<li class="group flex items-center gap-3 py-3">
+          <div class="min-w-0 flex-1">
+            <div class="truncate text-[15px] font-medium">${esc(ex.subject)} · ${esc(ex.title || 'Prüfung')}</div>
+            <div class="text-[13px] text-soft">${fmt.short(fromIso(ex.date))}</div>
+          </div>
+          ${has ? `<span class="badge bg-pos/10 text-pos">${icon('check', 'h-3 w-3', 3)} Eingetragen</span>` : `<button data-action="exam-grade" data-id="${ex.id}" class="btn-ghost !py-1.5">Ergebnis eintragen</button>`}
+          <button data-action="del-exam" data-id="${ex.id}" class="icon-btn hover:!text-neg md:opacity-0 md:group-hover:opacity-100" aria-label="Löschen">${icon('trash')}</button>
+        </li>`;
+      }).join('')}</ul>
+    </div>` : ''}`;
 }
 
 function viewNotes() {
@@ -924,7 +1523,7 @@ function viewTodos() {
     <div class="card lg:col-span-2">
       <div class="flex items-baseline justify-between">
         <h2 class="h-card">Offen</h2>
-        <span class="text-sm text-soft">${open.length}</span>
+        <span class="num text-sm text-soft">${open.length}</span>
       </div>
       ${open.length ? `<ul class="mt-2 divide-y divide-black/[0.06]">${open.map(todoRow).join('')}</ul>`
         : `<p class="py-6 text-[15px] text-mute">${done.length ? 'Alles erledigt.' : 'Noch keine Aufgaben.'}</p>`}
@@ -944,22 +1543,441 @@ function viewTodos() {
   </div>`;
 }
 
-/* ---------- Schule: Formulare ---------- */
+/* =====================================================================
+   ANSICHT: FINANZEN
+   ===================================================================== */
+function viewFinance() {
+  const ym = ui.finMonth;
+  const list = txInMonth(ym);
+  const inc = sum(list, 'income'), exp = sum(list, 'expense'), net = inc - exp;
+  if (ui.finAccount !== 'all' && !db.accounts.some(a => a.id === ui.finAccount)) ui.finAccount = 'all';
+  const series = balanceSeries(ui.finRange, ui.finAccount);
+  const delta = series.at(-1).y - series[0].y;
+  const fixIn = db.recurring.filter(r => r.type === 'income').reduce((s, r) => s + perMonth(r), 0);
+  const fixOut = db.recurring.filter(r => r.type === 'expense').reduce((s, r) => s + perMonth(r), 0);
+
+  return `
+  ${pageHeader('Finanzen.', 'Konten, Cashflow und feste Buchungen.', `
+    ${selectPill('data-change="currency" title="Währung ändern"', currencyOptions(true))}
+    <button data-action="new-tx" data-type="income" class="btn-ghost">${icon('arrowDown')} Einnahme</button>
+    <button data-action="new-tx" data-type="expense" class="btn-primary">${icon('arrowUp')} Ausgabe</button>`)}
+
+  <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+    <div class="card-hero sm:col-span-2 lg:col-span-1">
+      <div class="text-[11px] font-semibold uppercase tracking-[0.1em] text-white/50">Gesamt ·${db.accounts.length} ${db.accounts.length === 1 ? 'Konto' : 'Konten'}</div>
+      <div class="glow-text mt-2 text-4xl font-bold tracking-tight">${cnt(balance(), 'money')}</div>
+    </div>
+    <div class="card">
+      <div class="eyebrow">Einnahmen · <span class="capitalize">${fmt.month(ym)}</span></div>
+      <div class="mt-2 text-3xl font-semibold tracking-tight text-pos">+&nbsp;${cnt(inc, 'money')}</div>
+    </div>
+    <div class="card">
+      <div class="eyebrow">Ausgaben · <span class="capitalize">${fmt.month(ym)}</span></div>
+      <div class="mt-2 text-3xl font-semibold tracking-tight text-neg">−&nbsp;${cnt(exp, 'money')}</div>
+      <div class="mt-2 text-sm text-soft">Saldo Monat: <span class="num font-medium ${net >= 0 ? 'text-pos' : 'text-neg'}">${net >= 0 ? '+' : '−'}&nbsp;${fmt.money(Math.abs(net))}</span></div>
+    </div>
+  </div>
+
+  <!-- Cashflow-Verlauf -->
+  <div class="card mt-5">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <div class="eyebrow">Cashflow</div>
+        <div class="mt-1 h-card">Verlauf deines Geldes</div>
+        <div class="mt-1 text-sm text-soft">${ui.finRange === 'days' ? 'Letzte 30 Tage' : 'Letzte 12 Monate'}: <span class="num font-semibold ${delta >= 0 ? 'text-pos' : 'text-neg'}">${delta >= 0 ? '+' : '−'}&nbsp;${fmt.money(Math.abs(delta))}</span></div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        ${db.accounts.length > 1 ? selectPill('data-change="fin-account" aria-label="Konto"', `<option value="all">Alle Konten</option>${db.accounts.map(a => `<option value="${a.id}" ${a.id === ui.finAccount ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}`) : ''}
+        ${segmented([['days', 'Tage'], ['months', 'Monate']], ui.finRange, 'fin-range')}
+      </div>
+    </div>
+    <div class="mt-6">${areaChart({ points: series, height: 200, color: delta >= 0 ? 'var(--accent)' : 'var(--neg)' })}</div>
+  </div>
+
+  <!-- Konten -->
+  <div class="mb-4 mt-10 flex items-center justify-between">
+    <h2 class="text-2xl font-semibold tracking-tight">Konten</h2>
+    <button data-action="new-account" class="btn-link">${icon('plus', 'h-3.5 w-3.5', 2)} Konto hinzufügen</button>
+  </div>
+  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    ${db.accounts.map(a => {
+      const b = accountBalance(a);
+      return `
+      <div class="card group !p-5">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0 truncate text-[15px] font-medium">${esc(a.name)}</div>
+          <div class="-mr-1.5 -mt-1 flex shrink-0 md:opacity-0 md:group-hover:opacity-100">
+            <button data-action="edit-account" data-id="${a.id}" class="icon-btn !h-7 !w-7" aria-label="Bearbeiten">${icon('edit', 'h-3.5 w-3.5')}</button>
+            <button data-action="del-account" data-id="${a.id}" class="icon-btn !h-7 !w-7 hover:!text-neg" aria-label="Löschen">${icon('trash', 'h-3.5 w-3.5')}</button>
+          </div>
+        </div>
+        <div class="num mt-3 text-2xl font-semibold tracking-tight ${b < 0 ? 'text-neg' : ''}">${fmt.money(b)}</div>
+      </div>`;
+    }).join('')}
+    <button data-action="new-account" class="flex min-h-[104px] items-center justify-center gap-1.5 rounded-3xl border border-dashed border-black/15 text-sm font-medium text-mute transition hover:border-accent hover:text-accent">${icon('plus')} Neues Konto</button>
+  </div>
+
+  <!-- Wiederkehrende Buchungen -->
+  <div class="card mt-10">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <div class="eyebrow">Fest &amp; wiederkehrend</div>
+        <div class="mt-1 h-card">Monatliche Einnahmen &amp; Ausgaben</div>
+      </div>
+      <button data-action="new-rule" class="btn-ghost">${icon('plus')} Hinzufügen</button>
+    </div>
+    ${db.recurring.length ? `
+      <div class="mt-5 grid grid-cols-3 gap-3">
+        ${statTile('Fix rein / Monat', `<span class="num text-pos">+&nbsp;${fmt.money(fixIn)}</span>`)}
+        ${statTile('Fix raus / Monat', `<span class="num text-neg">−&nbsp;${fmt.money(fixOut)}</span>`)}
+        ${statTile('Frei verfügbar', `<span class="num ${fixIn - fixOut >= 0 ? '' : 'text-neg'}">${fmt.money(fixIn - fixOut)}</span>`, 'pro Monat')}
+      </div>
+      <ul class="mt-4 divide-y divide-black/[0.06]">${[...db.recurring].sort((a, b) => (a.type > b.type ? -1 : 1) || b.amount - a.amount).map(r => {
+        const next = nextRuleDate(r);
+        return `<li class="group flex items-center gap-4 py-3.5">
+          <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${r.type === 'income' ? 'bg-pos/10 text-pos' : 'bg-neg/10 text-neg'}">${icon('repeat')}</span>
+          <div class="min-w-0 flex-1">
+            <div class="truncate text-[15px] font-medium">${esc(r.category || (r.type === 'income' ? 'Einnahme' : 'Ausgabe'))}</div>
+            <div class="truncate text-[13px] text-soft">${FREQ[r.freq]}${next ? ` · nächste ${fmt.dm(fromIso(next))}` : ' · beendet'}${db.accounts.length > 1 ? ' · ' + esc(accountName(r.accountId)) : ''}</div>
+          </div>
+          <div class="num shrink-0 text-[15px] font-semibold ${r.type === 'income' ? 'text-pos' : ''}">${r.type === 'income' ? '+' : '−'}&nbsp;${fmt.money(r.amount)}</div>
+          <div class="flex shrink-0 gap-0.5 md:opacity-0 md:group-hover:opacity-100">
+            <button data-action="edit-rule" data-id="${r.id}" class="icon-btn" aria-label="Bearbeiten">${icon('edit')}</button>
+            <button data-action="del-rule" data-id="${r.id}" class="icon-btn hover:!text-neg" aria-label="Löschen">${icon('trash')}</button>
+          </div>
+        </li>`;
+      }).join('')}</ul>`
+    : `<p class="mt-3 text-[15px] text-mute">Lohn, Miete, Handy-Abo, Taschengeld … Einmal anlegen, die Buchungen werden dann automatisch am Fälligkeitstag eingetragen.</p>`}
+  </div>
+
+  <!-- Buchungen des Monats -->
+  <div class="card mt-5">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <h2 class="text-2xl font-semibold capitalize tracking-tight">${fmt.month(ym)}</h2>
+      ${pager('fin-prev', 'fin-next', 'fin-today')}
+    </div>
+    ${list.length ? `<ul class="divide-y divide-black/[0.06]">
+      ${list.map(tx => `
+        <li class="group flex items-center gap-4 py-3.5">
+          <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${tx.type === 'income' ? 'bg-pos/10 text-pos' : 'bg-neg/10 text-neg'}">${icon(tx.recurringId ? 'repeat' : tx.type === 'income' ? 'arrowDown' : 'arrowUp')}</span>
+          <div class="min-w-0 flex-1">
+            <div class="truncate text-[15px] font-medium">${esc(tx.category || (tx.type === 'income' ? 'Einnahme' : 'Ausgabe'))}</div>
+            <div class="truncate text-[13px] text-soft">${fmt.short(fromIso(tx.date))}${db.accounts.length > 1 ? ' · ' + esc(accountName(tx.accountId)) : ''}${tx.note ? ' · ' + esc(tx.note) : ''}</div>
+          </div>
+          <div class="num shrink-0 text-[15px] font-semibold ${tx.type === 'income' ? 'text-pos' : 'text-ink'}">${tx.type === 'income' ? '+' : '−'}&nbsp;${fmt.money(tx.amount)}</div>
+          <div class="flex shrink-0 gap-0.5 md:opacity-0 md:group-hover:opacity-100">
+            <button data-action="edit-tx" data-id="${tx.id}" class="icon-btn" aria-label="Bearbeiten">${icon('edit')}</button>
+            <button data-action="del-tx" data-id="${tx.id}" class="icon-btn hover:!text-neg" aria-label="Löschen">${icon('trash')}</button>
+          </div>
+        </li>`).join('')}
+    </ul>` : empty('Keine Buchungen in diesem Monat.')}
+  </div>`;
+}
+
+/* =====================================================================
+   ANSICHT: STATISTIK
+   ===================================================================== */
+function viewStats() {
+  const t = todayIso();
+  const thisMon = startOfWeek(new Date());
+  // Erledigte Termine pro Woche (8 Wochen)
+  const weeks = Array.from({ length: 8 }, (_, i) => {
+    const mon = addDays(thisMon, (i - 7) * 7);
+    let tot = 0, done = 0;
+    for (let k = 0; k < 7; k++) { const ds = iso(addDays(mon, k)); if (ds > t) break; entriesOn(ds).forEach(e => { tot++; if (e.done) done++; }); }
+    return { label: 'KW ' + isoWeek(mon), sub: `Woche ab ${fmt.dm(mon)}`, done, open: tot - done, tot };
+  });
+  const wTot = weeks.reduce((s, w) => s + w.tot, 0), wDone = weeks.reduce((s, w) => s + w.done, 0);
+  const hs = activeHabits();
+  const bestStreak = Math.max(0, ...hs.map(habitStreak));
+  const y = schoolYear(), sys = sysOf(y), yAvg = y ? yearAverage(y.id) : null;
+  // Finanzen: 6 Monate
+  const months = Array.from({ length: 6 }, (_, i) => {
+    const ym = shiftMonth(t.slice(0, 7), i - 5), l = txInMonth(ym);
+    return { label: fmt.monthShort(ym), sub: fmt.month(ym), inc: sum(l, 'income'), exp: sum(l, 'expense') };
+  });
+  const mInc = months.reduce((s, m) => s + m.inc, 0), mExp = months.reduce((s, m) => s + m.exp, 0);
+  const saveRate = mInc ? (mInc - mExp) / mInc * 100 : null;
+  const active = db.goals.filter(g => !g.achieved);
+  const goalAvg = active.length ? active.reduce((s, g) => s + goalProgress(g), 0) / active.length : 0;
+  const routinesWithItems = db.routines.filter(r => r.items.length);
+  const timeline = y ? yearAverageTimeline(y.id) : [];
+
+  return `
+  ${pageHeader('Statistik.', 'Deine Entwicklung auf einen Blick.')}
+  <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+    <div class="card !p-5"><div class="eyebrow">Erledigungsquote</div><div class="mt-2 text-3xl font-bold tracking-tight">${wTot ? cnt(wDone / wTot * 100, 'pct') : '–'}</div><div class="text-xs text-soft">letzte 8 Wochen</div></div>
+    <div class="card !p-5"><div class="eyebrow">Beste Serie</div><div class="mt-2 flex items-center gap-1 text-3xl font-bold tracking-tight text-warn">${icon('flame', 'h-6 w-6', 2)}${cnt(bestStreak, 'int')}</div><div class="text-xs text-soft">Tage in Folge</div></div>
+    <div class="card !p-5"><div class="eyebrow">Notenschnitt</div><div class="mt-2 text-3xl font-bold tracking-tight ${gradeTone(yAvg, sys)}">${yAvg == null ? '–' : cnt(yAvg, sys.dec === 1 ? 'd1' : 'd2')}</div><div class="truncate text-xs text-soft">${y ? esc(y.name) + (sys.higherBetter ? ' · Punkte' : '') : 'kein Schuljahr'}</div></div>
+    <div class="card !p-5"><div class="eyebrow">Sparquote</div><div class="mt-2 text-3xl font-bold tracking-tight ${saveRate != null && saveRate < 0 ? 'text-neg' : ''}">${saveRate == null ? '–' : cnt(saveRate, 'pct')}</div><div class="text-xs text-soft">letzte 6 Monate</div></div>
+  </div>
+
+  <div class="mt-5 grid gap-5 lg:grid-cols-2">
+    <div class="card">
+      <div class="eyebrow">Planer</div><div class="mt-1 h-card">Erledigte Termine pro Woche</div>
+      <div class="mt-6">${barChart({ items: weeks, series: [{ key: 'done', color: 'var(--accent)', name: 'Erledigt' }, { key: 'open', color: 'var(--soft)', name: 'Offen' }], fmtV: v => String(v) })}</div>
+    </div>
+
+    <div class="card">
+      <div class="eyebrow">Finanzen</div><div class="mt-1 h-card">Einnahmen vs. Ausgaben</div>
+      <div class="mt-6">${barChart({ items: months, series: [{ key: 'inc', color: 'var(--pos)', name: 'Einnahmen' }, { key: 'exp', color: 'var(--neg)', name: 'Ausgaben' }], fmtV: v => fmt.money(v) })}</div>
+    </div>
+
+    <div class="card">
+      <div class="eyebrow">Gewohnheiten</div><div class="mt-1 h-card">Serien &amp; Quote (30 Tage)</div>
+      ${hs.length ? `<ul class="mt-4 space-y-4">${hs.map(h => {
+        const r = habitRate(h), s = habitStreak(h);
+        return `<li>
+          <div class="flex items-center justify-between gap-3 text-[15px]">
+            <span class="flex min-w-0 items-center gap-2">${habitDot(h)}<span class="truncate font-medium">${esc(h.name)}</span></span>
+            <span class="num shrink-0 text-sm text-soft"><span class="text-warn">${s}🔥</span> · Rekord ${habitBest(h)} · <b class="text-ink">${r == null ? '–' : Math.round(r * 100) + ' %'}</b></span>
+          </div>
+          <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-black/[0.07]"><span class="block h-full rounded-full" style="width:${(r || 0) * 100}%;background:rgb(var(--${h.color}))"></span></div>
+        </li>`;
+      }).join('')}</ul>` : `<p class="mt-4 text-[15px] text-mute">Noch keine Gewohnheiten.</p>`}
+    </div>
+
+    <div class="card">
+      <div class="eyebrow">Routinen &amp; Ziele</div><div class="mt-1 h-card">Letzte 30 Tage</div>
+      ${routinesWithItems.length ? routinesWithItems.map(r => {
+        const days = Array.from({ length: 30 }, (_, i) => iso(addDays(new Date(), i - 29)));
+        const full = days.filter(d => routineComplete(r, d)).length;
+        return `<div class="mt-4">
+          <div class="flex justify-between text-[15px]"><span class="font-medium">${esc(r.name)}</span><span class="num text-sm text-soft">${full}/30 Tage komplett</span></div>
+          <div class="mt-2 grid gap-[3px]" style="grid-template-columns:repeat(30,minmax(0,1fr))">${days.map(d => {
+            const p = r.items.length ? routineDoneIds(r, d).length / r.items.length : 0;
+            return `<span title="${fmt.short(fromIso(d))}" class="h-5 rounded-[4px]" style="background:rgb(var(--${r.id === 'morning' ? 'warn' : 'violet'}) / ${p ? 0.25 + p * 0.75 : 0.08})"></span>`;
+          }).join('')}</div>
+        </div>`;
+      }).join('') : `<p class="mt-4 text-[15px] text-mute">Noch keine Routinen eingerichtet.</p>`}
+      <div class="mt-6 flex items-center gap-4 rounded-2xl bg-black/[0.035] p-4">
+        ${rings([{ pct: goalAvg, color: 'var(--violet)' }], 56)}
+        <div>
+          <div class="font-medium">Ziele: Ø ${Math.round(goalAvg * 100)} % Fortschritt</div>
+          <div class="text-sm text-soft">${active.length} aktiv · ${db.goals.filter(g => g.achieved).length} erreicht</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card lg:col-span-2">
+      <div class="eyebrow">Schule</div><div class="mt-1 h-card">Notenentwicklung${y ? ' · ' + esc(y.name) : ''}</div>
+      ${timeline.length >= 2
+        ? `<div class="mt-6">${areaChart({ points: timeline.map(p => ({ ...p, tip: `Ø ${fmtAvg(p.y, sys)}` })), height: 180, color: 'var(--violet)', invert: !sys.higherBetter, domain: sys.higherBetter ? [0, 15] : [1, 6] })}</div>
+           <div class="mt-6 grid gap-2 sm:grid-cols-2">${subjectsOf(y.id).map(s => {
+             const p = sys.higherBetter ? s.avg / 15 : (6 - s.avg) / 5;
+             return `<div class="flex items-center gap-3 text-sm"><span class="w-28 truncate">${esc(s.name)}</span><div class="h-1.5 flex-1 overflow-hidden rounded-full bg-black/[0.07]"><span class="block h-full rounded-full bg-gradient-to-r from-violet to-accent" style="width:${clamp(p, 0, 1) * 100}%"></span></div><span class="num w-10 text-right font-semibold ${gradeTone(s.avg, sys)}">${fmtAvg(s.avg, sys)}</span></div>`;
+           }).join('')}</div>`
+        : `<p class="mt-4 text-[15px] text-mute">Ab zwei Einträgen im aktuellen Schuljahr siehst du hier deine Entwicklung.</p>`}
+    </div>
+  </div>`;
+}
+
+/* =====================================================================
+   MODALE / FORMULARE
+   ===================================================================== */
+let modalSubmit = null;
+const modal = document.getElementById('modal');
+const modalForm = document.getElementById('modal-form');
+
+function openModal(title, body, submitLabel, onSubmit) {
+  document.getElementById('modal-title').textContent = title;
+  modalForm.innerHTML = body + (submitLabel ? `
+    <div class="flex justify-end gap-2 pt-2">
+      <button type="button" data-action="close-modal" class="btn-ghost">Abbrechen</button>
+      <button type="submit" class="btn-primary">${submitLabel}</button>
+    </div>` : '');
+  modalSubmit = onSubmit;
+  delete modalForm.dataset.calc;
+  modal.classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  setTimeout(() => modalForm.querySelector('input:not([type=hidden]):not([type=radio]):not([type=checkbox]),textarea,select')?.focus(), 60);
+}
+function closeModal() {
+  modal.classList.add('hidden');
+  document.body.style.overflow = '';
+  modalSubmit = null;
+  delete modalForm.dataset.calc;
+  window.RoutineApp?.onModalClosed?.();
+}
+modalForm.addEventListener('submit', e => {
+  e.preventDefault();
+  if (!modalSubmit) return;
+  const fd = new FormData(modalForm);
+  if (modalSubmit(Object.fromEntries(fd), fd) !== false) closeModal();
+});
+
+const field = (label, inner) => `<div><label class="label">${label}</label>${inner}</div>`;
+const radioSeg = (name, options, value) => `
+  <div class="grid gap-1 rounded-xl bg-black/[0.06] p-1" style="grid-template-columns:repeat(${options.length},minmax(0,1fr))">
+    ${options.map(([v, l]) => `
+      <label class="cursor-pointer">
+        <input type="radio" name="${name}" value="${v}" class="peer sr-only" ${v === value ? 'checked' : ''}>
+        <span class="block rounded-lg px-1 py-2 text-center text-sm text-mute transition peer-checked:bg-surface peer-checked:font-medium peer-checked:text-ink peer-checked:shadow-sm">${l}</span>
+      </label>`).join('')}
+  </div>`;
+const weekdayPicker = (name, selected) => `
+  <div class="grid grid-cols-7 gap-1">
+    ${WD.map((l, i) => `<label class="cursor-pointer">
+      <input type="checkbox" name="${name}" value="${i}" class="peer sr-only" ${selected.includes(i) ? 'checked' : ''}>
+      <span class="block rounded-lg bg-black/[0.05] py-2 text-center text-[13px] text-mute transition peer-checked:bg-accent peer-checked:font-medium peer-checked:text-white">${l}</span>
+    </label>`).join('')}
+  </div>`;
+
+/* ---------- Planer-Einträge ---------- */
+function openEntryModal(entry, date) {
+  const e = entry || { title: '', date: date || todayIso(), time: '', endTime: '', note: '', repeat: null };
+  const r = e.repeat || {};
+  const rec = isRecurring(e);
+  const wds = r.weekdays && r.weekdays.length ? r.weekdays : [wdIdx(e.date)];
+  openModal(entry ? (rec ? 'Serie bearbeiten' : 'Eintrag bearbeiten') : 'Neuer Eintrag', `
+    ${rec ? `<p class="-mt-2 rounded-xl bg-accent/[0.08] px-3 py-2 text-[13px] text-accent">Änderungen gelten für alle Termine dieser Serie.</p>` : ''}
+    ${field('Titel', `<input name="title" class="input" required value="${esc(e.title)}" placeholder="z. B. Training, Meeting, Lernen …">`)}
+    ${field(`<span data-rep-datelabel>${rec ? 'Beginnt am' : 'Datum'}</span>`, `<input type="date" name="date" class="input" required value="${e.date}">`)}
+    <div class="grid grid-cols-2 gap-3">
+      ${field('Von', `<input type="time" name="time" class="input" value="${e.time || ''}">`)}
+      ${field('Bis', `<input type="time" name="endTime" class="input" value="${e.endTime || ''}">`)}
+    </div>
+    ${field('Wiederholen', `<select name="freq" class="input">
+      ${[['', 'Nie'], ['daily', 'Täglich'], ['weekly', 'Wöchentlich'], ['monthly', 'Monatlich'], ['yearly', 'Jährlich']]
+        .map(([v, l]) => `<option value="${v}" ${(r.freq || '') === v ? 'selected' : ''}>${l}</option>`).join('')}
+    </select>`)}
+    <div data-rep-opts class="space-y-4 rounded-2xl bg-black/[0.035] p-4 ${rec ? '' : 'hidden'}">
+      <div class="flex items-center gap-2 text-[15px]">
+        <span class="text-mute">Alle</span>
+        <input name="interval" type="number" min="1" max="99" class="input !w-20 text-center" value="${Math.max(1, parseInt(r.interval) || 1)}">
+        <span data-rep-unit class="text-mute"></span>
+      </div>
+      <div data-rep-wd class="${r.freq === 'weekly' ? '' : 'hidden'}">
+        <div class="label">An diesen Tagen</div>
+        ${weekdayPicker('wd', wds)}
+      </div>
+      ${field('Endet am <span class="text-soft">(optional)</span>', `<input type="date" name="until" class="input" value="${r.until || ''}">`)}
+    </div>
+    ${field('Notiz <span class="text-soft">(optional)</span>', `<textarea name="note" rows="2" class="input resize-none">${esc(e.note)}</textarea>`)}
+  `, entry ? 'Speichern' : 'Hinzufügen', (d, fd) => {
+    const title = d.title.trim(); if (!title) return false;
+    let repeat = null;
+    if (d.freq) {
+      if (d.until && d.until < d.date) { alert('Das Enddatum liegt vor dem Startdatum.'); return false; }
+      const weekdays = d.freq === 'weekly' ? fd.getAll('wd').map(Number) : [];
+      repeat = {
+        freq: d.freq,
+        interval: Math.min(99, Math.max(1, parseInt(d.interval) || 1)),
+        weekdays: d.freq === 'weekly' && !weekdays.length ? [wdIdx(d.date)] : weekdays,
+        until: d.until || '',
+      };
+    }
+    const vals = { title, date: d.date, time: d.time, endTime: d.time ? d.endTime : '', note: d.note.trim(), repeat };
+    if (entry) Object.assign(entry, vals);
+    else db.entries.push({ id: uid(), done: false, doneDates: [], skipDates: [], createdAt: Date.now(), ...vals });
+    commit();
+  });
+  syncRepeatUI();
+}
+
+function syncRepeatUI() {
+  const f = modalForm, freqEl = f.querySelector('[name="freq"]');
+  if (!freqEl || !f.querySelector('[data-rep-opts]')) return;
+  const freq = freqEl.value;
+  const n = Math.max(1, parseInt(f.querySelector('[name="interval"]').value) || 1);
+  const units = { daily: ['Tag', 'Tage'], weekly: ['Woche', 'Wochen'], monthly: ['Monat', 'Monate'], yearly: ['Jahr', 'Jahre'] }[freq];
+  f.querySelector('[data-rep-opts]').classList.toggle('hidden', !freq);
+  f.querySelector('[data-rep-wd]').classList.toggle('hidden', freq !== 'weekly');
+  f.querySelector('[data-rep-datelabel]').textContent = freq ? 'Beginnt am' : 'Datum';
+  if (units) f.querySelector('[data-rep-unit]').textContent = n === 1 ? units[0] : units[1];
+}
+modalForm.addEventListener('input', e => {
+  if (['freq', 'interval'].includes(e.target.name)) syncRepeatUI();
+  if (modalForm.dataset.calc) calcUpdate();
+});
+modalForm.addEventListener('change', e => {
+  if (e.target.name === 'freq') syncRepeatUI();
+  if (e.target.name === 'studyOn') modalForm.querySelector('[data-study]')?.classList.toggle('hidden', !e.target.checked);
+});
+
+function openDeleteSeriesModal(entry, date) {
+  openModal('Wiederholenden Termin löschen', `
+    <p class="text-[15px] text-mute">„${esc(entry.title)}“ wiederholt sich. Was möchtest du löschen?</p>
+    <div class="grid gap-2 pt-1">
+      <button type="button" data-action="del-occ" data-mode="one" data-id="${entry.id}" data-date="${date}" class="btn-ghost !justify-start !rounded-xl !px-4 !py-3">Nur diesen Termin <span class="ml-auto text-soft">${fmt.short(fromIso(date))}</span></button>
+      <button type="button" data-action="del-occ" data-mode="future" data-id="${entry.id}" data-date="${date}" class="btn-ghost !justify-start !rounded-xl !px-4 !py-3">Diesen und alle folgenden</button>
+      <button type="button" data-action="del-occ" data-mode="all" data-id="${entry.id}" data-date="${date}" class="btn !justify-start !rounded-xl bg-neg/10 !px-4 !py-3 text-neg hover:bg-neg/15">Ganze Serie löschen</button>
+      <button type="button" data-action="close-modal" class="btn !py-3 text-mute">Abbrechen</button>
+    </div>
+  `, null, null);
+}
+
+/* ---------- Ziele ---------- */
+function openGoalModal(goal) {
+  const g = goal || { title: '', type: 'short', deadline: '', description: '' };
+  openModal(goal ? 'Ziel bearbeiten' : 'Neues Ziel', `
+    ${field('Ergebnisziel', `<input name="title" class="input" required value="${esc(g.title)}" placeholder="Was willst du erreichen?">`)}
+    ${field('Zeithorizont', radioSeg('type', [['short', 'Kurzfristig'], ['long', 'Langfristig']], g.type))}
+    ${field('Zieldatum <span class="text-soft">(optional)</span>', `<input type="date" name="deadline" class="input" value="${g.deadline || ''}">`)}
+    ${field('Beschreibung <span class="text-soft">(optional)</span>', `<textarea name="description" rows="2" class="input resize-none" placeholder="Warum ist dir das wichtig?">${esc(g.description)}</textarea>`)}
+    ${goal ? '' : field('Handlungsziele <span class="text-soft">(eins pro Zeile)</span>', `<textarea name="actions" rows="3" class="input resize-none" placeholder="z. B. 3× pro Woche trainieren&#10;Täglich 30 Min. lernen"></textarea>`)}
+  `, goal ? 'Speichern' : 'Ziel anlegen', d => {
+    const title = d.title.trim(); if (!title) return false;
+    const vals = { title, type: d.type || 'short', deadline: d.deadline, description: d.description.trim() };
+    if (goal) Object.assign(goal, vals);
+    else db.goals.push({
+      id: uid(), achieved: false, createdAt: Date.now(), ...vals,
+      actions: (d.actions || '').split('\n').map(s => s.trim()).filter(Boolean).map(t => ({ id: uid(), title: t, done: false })),
+    });
+    commit();
+  });
+}
+
+/* ---------- Gewohnheiten & Routinen ---------- */
+function openHabitModal(habit) {
+  const h = habit || { name: '', color: HABIT_COLORS[db.habits.length % HABIT_COLORS.length], days: [] };
+  const sel = h.days.length ? h.days : [0, 1, 2, 3, 4, 5, 6];
+  openModal(habit ? 'Gewohnheit bearbeiten' : 'Neue Gewohnheit', `
+    ${field('Name', `<input name="name" class="input" required value="${esc(h.name)}" placeholder="z. B. 30 Min. Sport, 10 Seiten lesen …">`)}
+    ${field('Farbe', `<div class="flex gap-3">${HABIT_COLORS.map(c => `
+      <label class="cursor-pointer"><input type="radio" name="color" value="${c}" class="peer sr-only" ${c === h.color ? 'checked' : ''}>
+        <span class="block h-9 w-9 rounded-full ring-offset-2 ring-offset-[rgb(var(--surface))] transition peer-checked:ring-2 peer-checked:ring-[rgb(var(--ink))]" style="background:rgb(var(--${c}))"></span></label>`).join('')}</div>`)}
+    ${field('An welchen Tagen?', weekdayPicker('days', sel))}
+    <p class="text-xs text-soft">Alle Tage ausgewählt = täglich. Nicht geplante Tage unterbrechen deine Serie nicht.</p>
+  `, habit ? 'Speichern' : 'Anlegen', (d, fd) => {
+    const name = d.name.trim(); if (!name) return false;
+    let days = fd.getAll('days').map(Number);
+    if (days.length === 7) days = [];
+    if (!days.length && fd.getAll('days').length === 0) { alert('Bitte mindestens einen Tag auswählen.'); return false; }
+    if (habit) Object.assign(habit, { name, color: d.color, days });
+    else db.habits.push({ id: uid(), name, color: d.color || 'accent', days, log: [], archived: false, createdAt: Date.now() });
+    commit();
+  });
+}
+
+function openRoutineModal(r) {
+  openModal(`${r.name} bearbeiten`, `
+    ${field('Schritte <span class="text-soft">(einer pro Zeile)</span>', `<textarea name="items" rows="7" class="input resize-y leading-relaxed" placeholder="${r.id === 'morning' ? 'Wasser trinken&#10;Bett machen&#10;10 Min. Sport&#10;Tag planen' : 'Handy weglegen&#10;Tasche packen&#10;10 Seiten lesen&#10;Bis 23 Uhr schlafen'}">${esc(r.items.map(i => i.title).join('\n'))}</textarea>`)}
+    <p class="text-xs text-soft">Die Checkliste setzt sich jeden Tag automatisch zurück.</p>
+  `, 'Speichern', d => {
+    const titles = d.items.split('\n').map(s => s.trim()).filter(Boolean);
+    r.items = titles.map(title => r.items.find(i => i.title === title) || { id: uid(), title });
+    commit();
+  });
+}
+
+/* ---------- Schule ---------- */
 function openYearModal(year) {
   openModal(year ? 'Schuljahr bearbeiten' : 'Neues Schuljahr', `
-    ${field('Bezeichnung', `<input name="name" class="input" required value="${esc(year ? year.name : '')}" placeholder="z. B. 2026/27 oder 3. Klasse">`)}
-    <label class="flex cursor-pointer items-center gap-3 rounded-xl bg-canvas px-4 py-3">
-      <input type="checkbox" name="current" class="h-4 w-4 accent-[#0071e3]" ${!year || year.current ? 'checked' : ''}>
+    ${field('Bezeichnung', `<input name="name" class="input" required value="${esc(year ? year.name : '')}" placeholder="z. B. Kursstufe 1 oder Klasse 10">`)}
+    ${field('Notensystem', radioSeg('system', [['points', 'Kursstufe · 0–15 P.'], ['grades', 'Noten 1–6']], year ? year.system : 'points'))}
+    ${year && db.grades.some(g => g.yearId === year.id) ? `<p class="text-xs text-soft">Hinweis: Bereits eingetragene Werte werden beim Wechsel nicht umgerechnet.</p>` : ''}
+    <label class="flex cursor-pointer items-center gap-3 rounded-xl bg-black/[0.035] px-4 py-3">
+      <input type="checkbox" name="current" class="h-4 w-4 accent-[rgb(var(--accent))]" ${!year || year.current ? 'checked' : ''}>
       <span class="text-[15px]">Aktuelles Schuljahr</span>
     </label>
-    <p class="text-xs text-soft">Du kannst beliebig viele vergangene und zukünftige Schuljahre anlegen.</p>
   `, year ? 'Speichern' : 'Anlegen', d => {
     const name = d.name.trim(); if (!name) return false;
     const current = !!d.current;
     if (current) db.schoolYears.forEach(y => (y.current = false));
-    if (year) Object.assign(year, { name, current });
+    if (year) Object.assign(year, { name, current, system: d.system });
     else {
-      const y = { id: uid(), name, current, createdAt: Date.now() };
+      const y = { id: uid(), name, current, system: d.system || 'points', createdAt: Date.now() };
       db.schoolYears.push(y);
       ui.schoolYear = y.id;
     }
@@ -967,29 +1985,132 @@ function openYearModal(year) {
   });
 }
 
-function openGradeModal(grade, subject) {
+function openGradeModal(grade, preset = {}) {
   const y = schoolYear();
-  const g = grade || { subject: subject || '', grade: '', weight: 1, label: '', date: todayIso(), yearId: y.id };
-  openModal(grade ? 'Note bearbeiten' : 'Neue Note', `
+  const g = grade || { subject: preset.subject || '', grade: '', weight: 1, label: preset.label || '', date: preset.date || todayIso(), yearId: y.id, examId: preset.examId };
+  const sys = sysOf(db.schoolYears.find(x => x.id === g.yearId) || y);
+  openModal(grade ? 'Eintrag bearbeiten' : (sys.higherBetter ? 'Neue Punkte' : 'Neue Note'), `
     ${field('Fach', `<input name="subject" class="input" list="subj-list" required value="${esc(g.subject)}" placeholder="z. B. Mathematik">${subjectList()}`)}
     <div class="grid grid-cols-2 gap-3">
-      ${field('Note (1–6)', `<input name="grade" class="input text-lg font-medium" inputmode="decimal" required value="${g.grade === '' ? '' : fmtGrade(g.grade)}" placeholder="z. B. 5.5">`)}
-      ${field('Gewichtung', `<input name="weight" class="input" inputmode="decimal" value="${weightOf(g)}">`)}
+      ${field(sys.higherBetter ? 'Punkte (0–15)' : 'Note (1–6)', `<input name="grade" class="input text-lg font-semibold" inputmode="${sys.higherBetter ? 'numeric' : 'decimal'}" required value="${g.grade === '' ? '' : fmtG(g.grade)}" placeholder="${sys.ph}">`)}
+      ${field('Gewichtung', `<input name="weight" class="input" inputmode="decimal" value="${fmtG(weightOf(g))}">`)}
     </div>
-    ${field('Bezeichnung <span class="text-soft">(optional)</span>', `<input name="label" class="input" value="${esc(g.label)}" placeholder="z. B. Prüfung Kapitel 3">`)}
+    ${field('Bezeichnung <span class="text-soft">(optional)</span>', `<input name="label" class="input" value="${esc(g.label)}" placeholder="z. B. Klausur 1, GFS, mündlich">`)}
     <div class="grid grid-cols-2 gap-3">
       ${field('Datum', `<input type="date" name="date" class="input" value="${g.date || ''}">`)}
       ${field('Schuljahr', `<select name="yearId" class="input">${db.schoolYears.map(x => `<option value="${x.id}" ${x.id === g.yearId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`)}
     </div>
   `, grade ? 'Speichern' : 'Hinzufügen', d => {
     const subject = d.subject.trim(); if (!subject) return false;
-    const value = parseAmount(d.grade);
-    if (!(value >= 1 && value <= 6)) { alert('Bitte eine Note zwischen 1 und 6 eingeben.'); return false; }
+    const ys = sysOf(db.schoolYears.find(x => x.id === d.yearId));
+    const value = parseGrade(d.grade, ys);
+    if (isNaN(value)) { alert(ys.higherBetter ? 'Bitte ganze Punkte zwischen 0 und 15 eingeben.' : 'Bitte eine Note zwischen 1 und 6 eingeben (z. B. 2,5 oder 2-).'); return false; }
     const w = parseAmount(d.weight);
     const vals = { subject, grade: value, weight: w > 0 ? w : 1, label: d.label.trim(), date: d.date, yearId: d.yearId };
     if (grade) Object.assign(grade, vals);
-    else db.grades.push({ id: uid(), createdAt: Date.now(), ...vals });
+    else db.grades.push({ id: uid(), createdAt: Date.now(), examId: g.examId || null, ...vals });
     ui.schoolYear = d.yearId;
+    commit();
+    if (!grade && isGreat(value, ys)) setTimeout(() => celebrate(value, ys, subject), 250);
+  });
+}
+
+function openCalcModal(subject) {
+  const y = schoolYear(), sys = sysOf(y);
+  const list = db.grades.filter(g => g.yearId === y.id && g.subject === subject);
+  const avg = gradeAvg(list);
+  const W = list.reduce((s, g) => s + weightOf(g), 0);
+  openModal(`Notenrechner`, `
+    <div class="card-hero !p-5">
+      <div class="text-[11px] font-semibold uppercase tracking-[0.1em] text-white/50">${esc(subject)} · aktuell</div>
+      <div class="mt-1 text-4xl font-bold tracking-tight">${fmtAvg(avg, sys)}</div>
+      <div class="text-sm text-white/60">${list.length} Einträge · Gewichtung gesamt ${fmtG(W)}</div>
+    </div>
+    <div class="grid grid-cols-2 gap-3">
+      ${field('Ziel-Schnitt', `<input name="target" class="input text-lg font-semibold" inputmode="decimal" value="${sys.higherBetter ? '10' : '2,0'}">`)}
+      ${field('Gewichtung nächste', `<input name="weight" class="input" inputmode="decimal" value="1">`)}
+    </div>
+    <div id="calc-out" class="rounded-2xl bg-black/[0.035] p-4"></div>
+  `, null);
+  modalForm.dataset.calc = subject;
+  calcUpdate();
+}
+function calcUpdate() {
+  const out = document.getElementById('calc-out'); if (!out) return;
+  const subject = modalForm.dataset.calc, y = schoolYear(), sys = sysOf(y);
+  const list = db.grades.filter(g => g.yearId === y.id && g.subject === subject);
+  const S = list.reduce((s, g) => s + Number(g.grade) * weightOf(g), 0), W = list.reduce((s, g) => s + weightOf(g), 0);
+  const target = parseAmount(modalForm.target.value), w = parseAmount(modalForm.weight.value);
+  if (!isFinite(target) || !(w > 0)) { out.innerHTML = '<span class="text-soft">Bitte Ziel und Gewichtung eingeben.</span>'; return; }
+  const need = (target * (W + w) - S) / w;
+  let html;
+  if (sys.higherBetter) {
+    const p = Math.ceil(need - 1e-9);
+    html = p > 15 ? `<div class="text-neg font-semibold">Mit einer Arbeit nicht mehr erreichbar.</div><div class="text-sm text-soft">Selbst 15 Punkte reichen nicht – plane mehrere gute Ergebnisse ein.</div>`
+      : p <= 0 ? `<div class="text-pos font-semibold">Schon sicher!</div><div class="text-sm text-soft">Du erreichst den Schnitt mit jedem Ergebnis.</div>`
+      : `<div class="text-sm text-mute">Du brauchst mindestens</div><div class="text-4xl font-bold tracking-tight text-accent">${p} Punkte</div>`;
+  } else {
+    const n = Math.floor(need * 100) / 100;
+    html = n < 1 ? `<div class="text-neg font-semibold">Mit einer Arbeit nicht mehr erreichbar.</div><div class="text-sm text-soft">Selbst eine 1,0 reicht nicht – plane mehrere gute Noten ein.</div>`
+      : n >= 6 ? `<div class="text-pos font-semibold">Schon sicher!</div><div class="text-sm text-soft">Du erreichst den Schnitt mit jeder Note.</div>`
+      : `<div class="text-sm text-mute">Du brauchst höchstens eine</div><div class="text-4xl font-bold tracking-tight text-accent">${numDE(n, 2)}</div>`;
+  }
+  out.innerHTML = html;
+}
+
+function openExamModal(exam) {
+  const y = schoolYear();
+  const ex = exam || { subject: '', title: '', date: iso(addDays(new Date(), 7)), time: '' };
+  openModal(exam ? 'Prüfung bearbeiten' : 'Neue Prüfung', `
+    ${field('Fach', `<input name="subject" class="input" list="subj-list" required value="${esc(ex.subject)}" placeholder="z. B. Mathematik">${subjectList()}`)}
+    ${field('Thema <span class="text-soft">(optional)</span>', `<input name="title" class="input" value="${esc(ex.title)}" placeholder="z. B. Klausur Analysis">`)}
+    <div class="grid grid-cols-2 gap-3">
+      ${field('Datum', `<input type="date" name="date" class="input" required value="${ex.date}">`)}
+      ${field('Uhrzeit <span class="text-soft">(opt.)</span>', `<input type="time" name="time" class="input" value="${ex.time || ''}">`)}
+    </div>
+    ${exam ? `<p class="text-xs text-soft">Bereits geplante Lerneinheiten bleiben unverändert.</p>` : `
+    <label class="flex cursor-pointer items-center gap-3 rounded-xl bg-black/[0.035] px-4 py-3">
+      <input type="checkbox" name="studyOn" class="h-4 w-4 accent-[rgb(var(--accent))]" checked>
+      <span class="text-[15px]">Lernplan im Planer erstellen</span>
+    </label>
+    <div data-study class="space-y-3 rounded-2xl bg-black/[0.035] p-4">
+      <div class="grid grid-cols-2 gap-3">
+        ${field('Lerneinheiten', `<input name="sessions" type="number" min="1" max="20" class="input" value="4">`)}
+        ${field('Dauer (Min.)', `<input name="minutes" type="number" min="10" max="300" step="5" class="input" value="45">`)}
+        ${field('Start (Tage vorher)', `<input name="daysBefore" type="number" min="1" max="60" class="input" value="7">`)}
+        ${field('Uhrzeit', `<input type="time" name="studyTime" class="input" value="17:00">`)}
+      </div>
+      <p class="text-xs text-soft">Die Einheiten werden gleichmäßig auf die Tage vor der Prüfung verteilt.</p>
+    </div>`}
+  `, exam ? 'Speichern' : 'Eintragen', d => {
+    const subject = d.subject.trim(); if (!subject || !d.date) return false;
+    const vals = { subject, title: d.title.trim(), date: d.date, time: d.time };
+    const examTitle = `Prüfung ${subject}${vals.title ? ': ' + vals.title : ''}`;
+    if (exam) {
+      Object.assign(exam, vals);
+      const ent = db.entries.find(e => e.examId === exam.id && e.kind === 'exam');
+      if (ent) Object.assign(ent, { title: examTitle, date: vals.date, time: vals.time });
+    } else {
+      const ex2 = { id: uid(), yearId: y?.id || null, createdAt: Date.now(), ...vals };
+      db.exams.push(ex2);
+      db.entries.push({ id: uid(), title: examTitle, date: vals.date, time: vals.time, endTime: '', note: '', kind: 'exam', examId: ex2.id, done: false, doneDates: [], skipDates: [], repeat: null, createdAt: Date.now() });
+      if (d.studyOn) {
+        const n = clamp(parseInt(d.sessions) || 4, 1, 20), before = clamp(parseInt(d.daysBefore) || 7, 1, 60), min = clamp(parseInt(d.minutes) || 45, 10, 300);
+        const st = d.studyTime || '17:00';
+        const [hh, mm] = st.split(':').map(Number), endM = hh * 60 + mm + min;
+        const end = `${pad(Math.min(23, Math.floor(endM / 60)))}:${pad(endM >= 24 * 60 ? 59 : endM % 60)}`;
+        const t = todayIso(), days = new Set();
+        for (let i = 0; i < n; i++) {
+          const off = Math.max(1, Math.round(before * (n - i) / n));
+          const ds = iso(addDays(fromIso(vals.date), -off));
+          if (ds >= t) days.add(ds);
+        }
+        [...days].forEach((ds, i, arr) => db.entries.push({
+          id: uid(), title: `Lernen: ${subject}${vals.title ? ' – ' + vals.title : ''} (${i + 1}/${arr.length})`, date: ds, time: st, endTime: end,
+          note: `Für die Prüfung am ${fmt.short(fromIso(vals.date))}`, kind: 'study', examId: ex2.id, done: false, doneDates: [], skipDates: [], repeat: null, createdAt: Date.now(),
+        }));
+      }
+    }
     commit();
   });
 }
@@ -1024,156 +2145,14 @@ function openTodoModal(todo) {
   });
 }
 
-let modalSubmit = null;
-const modal = document.getElementById('modal');
-const modalForm = document.getElementById('modal-form');
-
-function openModal(title, body, submitLabel, onSubmit) {
-  document.getElementById('modal-title').textContent = title;
-  modalForm.innerHTML = body + (submitLabel ? `
-    <div class="flex justify-end gap-2 pt-2">
-      <button type="button" data-action="close-modal" class="btn-ghost">Abbrechen</button>
-      <button type="submit" class="btn-primary">${submitLabel}</button>
-    </div>` : '');
-  modalSubmit = onSubmit;
-  modal.classList.remove('hidden');
-  document.body.style.overflow = 'hidden';
-  setTimeout(() => modalForm.querySelector('input:not([type=hidden]):not([type=radio]),textarea,select')?.focus(), 60);
-}
-function closeModal() {
-  modal.classList.add('hidden');
-  document.body.style.overflow = '';
-  modalSubmit = null;
-  window.RoutineApp?.onModalClosed?.();
-}
-modalForm.addEventListener('submit', e => {
-  e.preventDefault();
-  if (!modalSubmit) return;
-  const fd = new FormData(modalForm);
-  if (modalSubmit(Object.fromEntries(fd), fd) !== false) closeModal();
-});
-
-const field = (label, inner) => `<div><label class="label">${label}</label>${inner}</div>`;
-const radioSeg = (name, options, value) => `
-  <div class="grid grid-cols-${options.length} gap-1 rounded-xl bg-black/[0.05] p-1">
-    ${options.map(([v, l]) => `
-      <label class="cursor-pointer">
-        <input type="radio" name="${name}" value="${v}" class="peer sr-only" ${v === value ? 'checked' : ''}>
-        <span class="block rounded-lg py-2 text-center text-sm text-mute transition peer-checked:bg-white peer-checked:font-medium peer-checked:text-ink peer-checked:shadow-sm">${l}</span>
-      </label>`).join('')}
-  </div>`;
-
-function openEntryModal(entry, date) {
-  const e = entry || { title: '', date: date || todayIso(), time: '', endTime: '', note: '', repeat: null };
-  const r = e.repeat || {};
-  const rec = isRecurring(e);
-  const wds = r.weekdays && r.weekdays.length ? r.weekdays : [wdIdx(e.date)];
-  openModal(entry ? (rec ? 'Serie bearbeiten' : 'Eintrag bearbeiten') : 'Neuer Eintrag', `
-    ${rec ? `<p class="-mt-2 rounded-xl bg-accent/[0.07] px-3 py-2 text-[13px] text-accent">Änderungen gelten für alle Termine dieser Serie.</p>` : ''}
-    ${field('Titel', `<input name="title" class="input" required value="${esc(e.title)}" placeholder="z. B. Training, Meeting, Lernen …">`)}
-    ${field(`<span data-rep-datelabel>${rec ? 'Beginnt am' : 'Datum'}</span>`, `<input type="date" name="date" class="input" required value="${e.date}">`)}
-    <div class="grid grid-cols-2 gap-3">
-      ${field('Von', `<input type="time" name="time" class="input" value="${e.time || ''}">`)}
-      ${field('Bis', `<input type="time" name="endTime" class="input" value="${e.endTime || ''}">`)}
-    </div>
-
-    ${field('Wiederholen', `<select name="freq" class="input">
-      ${[['', 'Nie'], ['daily', 'Täglich'], ['weekly', 'Wöchentlich'], ['monthly', 'Monatlich'], ['yearly', 'Jährlich']]
-        .map(([v, l]) => `<option value="${v}" ${(r.freq || '') === v ? 'selected' : ''}>${l}</option>`).join('')}
-    </select>`)}
-    <div data-rep-opts class="space-y-4 rounded-2xl bg-canvas p-4 ${rec ? '' : 'hidden'}">
-      <div class="flex items-center gap-2 text-[15px]">
-        <span class="text-mute">Alle</span>
-        <input name="interval" type="number" min="1" max="99" class="input !w-20 text-center" value="${Math.max(1, parseInt(r.interval) || 1)}">
-        <span data-rep-unit class="text-mute"></span>
-      </div>
-      <div data-rep-wd class="${r.freq === 'weekly' ? '' : 'hidden'}">
-        <div class="label">An diesen Tagen</div>
-        <div class="grid grid-cols-7 gap-1">
-          ${WD.map((l, i) => `<label class="cursor-pointer">
-            <input type="checkbox" name="wd" value="${i}" class="peer sr-only" ${wds.includes(i) ? 'checked' : ''}>
-            <span class="block rounded-lg bg-white py-2 text-center text-[13px] text-mute transition peer-checked:bg-accent peer-checked:font-medium peer-checked:text-white">${l}</span>
-          </label>`).join('')}
-        </div>
-      </div>
-      ${field('Endet am <span class="text-soft">(optional)</span>', `<input type="date" name="until" class="input" value="${r.until || ''}">`)}
-    </div>
-
-    ${field('Notiz <span class="text-soft">(optional)</span>', `<textarea name="note" rows="2" class="input resize-none">${esc(e.note)}</textarea>`)}
-  `, entry ? 'Speichern' : 'Hinzufügen', (d, fd) => {
-    const title = d.title.trim(); if (!title) return false;
-    let repeat = null;
-    if (d.freq) {
-      if (d.until && d.until < d.date) { alert('Das Enddatum liegt vor dem Startdatum.'); return false; }
-      const weekdays = d.freq === 'weekly' ? fd.getAll('wd').map(Number) : [];
-      repeat = {
-        freq: d.freq,
-        interval: Math.min(99, Math.max(1, parseInt(d.interval) || 1)),
-        weekdays: d.freq === 'weekly' && !weekdays.length ? [wdIdx(d.date)] : weekdays,
-        until: d.until || '',
-      };
-    }
-    const vals = { title, date: d.date, time: d.time, endTime: d.time ? d.endTime : '', note: d.note.trim(), repeat };
-    if (entry) Object.assign(entry, vals);
-    else db.entries.push({ id: uid(), done: false, doneDates: [], skipDates: [], createdAt: Date.now(), ...vals });
-    commit();
-  });
-  syncRepeatUI();
-}
-
-// Blendet die Wiederholungs-Optionen passend zur gewählten Regel ein/aus
-function syncRepeatUI() {
-  const f = modalForm, freq = f.querySelector('[name="freq"]')?.value;
-  if (freq === undefined) return;
-  const n = Math.max(1, parseInt(f.querySelector('[name="interval"]').value) || 1);
-  const units = { daily: ['Tag', 'Tage'], weekly: ['Woche', 'Wochen'], monthly: ['Monat', 'Monate'], yearly: ['Jahr', 'Jahre'] }[freq];
-  f.querySelector('[data-rep-opts]').classList.toggle('hidden', !freq);
-  f.querySelector('[data-rep-wd]').classList.toggle('hidden', freq !== 'weekly');
-  f.querySelector('[data-rep-datelabel]').textContent = freq ? 'Beginnt am' : 'Datum';
-  if (units) f.querySelector('[data-rep-unit]').textContent = n === 1 ? units[0] : units[1];
-}
-modalForm.addEventListener('input', e => { if (['freq', 'interval'].includes(e.target.name)) syncRepeatUI(); });
-modalForm.addEventListener('change', e => { if (e.target.name === 'freq') syncRepeatUI(); });
-
-function openDeleteSeriesModal(entry, date) {
-  openModal('Wiederholenden Termin löschen', `
-    <p class="text-[15px] text-mute">„${esc(entry.title)}“ wiederholt sich. Was möchtest du löschen?</p>
-    <div class="grid gap-2 pt-1">
-      <button type="button" data-action="del-occ" data-mode="one" data-id="${entry.id}" data-date="${date}" class="btn-ghost !justify-start !rounded-xl !px-4 !py-3">Nur diesen Termin <span class="ml-auto text-soft">${fmt.short(fromIso(date))}</span></button>
-      <button type="button" data-action="del-occ" data-mode="future" data-id="${entry.id}" data-date="${date}" class="btn-ghost !justify-start !rounded-xl !px-4 !py-3">Diesen und alle folgenden</button>
-      <button type="button" data-action="del-occ" data-mode="all" data-id="${entry.id}" data-date="${date}" class="btn !justify-start !rounded-xl bg-neg/10 !px-4 !py-3 text-neg hover:bg-neg/15">Ganze Serie löschen</button>
-      <button type="button" data-action="close-modal" class="btn !py-3 text-mute">Abbrechen</button>
-    </div>
-  `, null, null);
-}
-
-function openGoalModal(goal) {
-  const g = goal || { title: '', type: 'short', deadline: '', description: '' };
-  openModal(goal ? 'Ziel bearbeiten' : 'Neues Ziel', `
-    ${field('Ergebnisziel', `<input name="title" class="input" required value="${esc(g.title)}" placeholder="Was willst du erreichen?">`)}
-    ${field('Zeithorizont', radioSeg('type', [['short', 'Kurzfristig'], ['long', 'Langfristig']], g.type))}
-    ${field('Zieldatum <span class="text-soft">(optional)</span>', `<input type="date" name="deadline" class="input" value="${g.deadline || ''}">`)}
-    ${field('Beschreibung <span class="text-soft">(optional)</span>', `<textarea name="description" rows="2" class="input resize-none" placeholder="Warum ist dir das wichtig?">${esc(g.description)}</textarea>`)}
-    ${goal ? '' : field('Handlungsziele <span class="text-soft">(eins pro Zeile)</span>', `<textarea name="actions" rows="3" class="input resize-none" placeholder="z. B. 3× pro Woche trainieren&#10;Täglich 30 Min. lernen"></textarea>`)}
-  `, goal ? 'Speichern' : 'Ziel anlegen', d => {
-    const title = d.title.trim(); if (!title) return false;
-    const vals = { title, type: d.type || 'short', deadline: d.deadline, description: d.description.trim() };
-    if (goal) Object.assign(goal, vals);
-    else db.goals.push({
-      id: uid(), achieved: false, createdAt: Date.now(), ...vals,
-      actions: (d.actions || '').split('\n').map(s => s.trim()).filter(Boolean).map(t => ({ id: uid(), title: t, done: false })),
-    });
-    commit();
-  });
-}
-
+/* ---------- Finanzen ---------- */
 function openTxModal(tx, type) {
   const lastAcc = db.transactions.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0]?.accountId;
   const t = tx || { type: type || 'expense', amount: '', category: '', date: todayIso(), note: '', accountId: lastAcc || db.accounts[0].id };
-  const cats = [...new Set(db.transactions.map(x => x.category).filter(Boolean))].sort();
+  const cats = [...new Set([...db.transactions, ...db.recurring].map(x => x.category).filter(Boolean))].sort();
   openModal(tx ? 'Buchung bearbeiten' : (t.type === 'income' ? 'Neue Einnahme' : 'Neue Ausgabe'), `
     ${field('Art', radioSeg('type', [['expense', 'Ausgabe'], ['income', 'Einnahme']], t.type))}
-    ${field(`Betrag (${esc(db.settings.currency)})`, `<input name="amount" class="input text-lg font-medium" inputmode="decimal" required value="${t.amount !== '' ? Number(t.amount).toFixed(2) : ''}" placeholder="0.00">`)}
+    ${field(`Betrag (${esc(db.settings.currency)})`, `<input name="amount" class="input text-lg font-semibold" inputmode="decimal" required value="${t.amount !== '' ? Number(t.amount).toFixed(2) : ''}" placeholder="0.00">`)}
     ${field('Konto', `<select name="accountId" class="input">${db.accounts.map(a => `<option value="${a.id}" ${a.id === t.accountId ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select>`)}
     ${field('Kategorie', `<input name="category" class="input" list="cat-list" value="${esc(t.category)}" placeholder="z. B. Lebensmittel, Lohn, Miete …"><datalist id="cat-list">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist>`)}
     ${field('Datum', `<input type="date" name="date" class="input" required value="${t.date}">`)}
@@ -1189,10 +2168,38 @@ function openTxModal(tx, type) {
   });
 }
 
+function openRuleModal(rule) {
+  const r = rule || { type: 'expense', amount: '', category: '', accountId: db.accounts[0].id, freq: 'monthly', start: todayIso(), end: '', note: '' };
+  const cats = [...new Set([...db.transactions, ...db.recurring].map(x => x.category).filter(Boolean))].sort();
+  openModal(rule ? 'Feste Buchung bearbeiten' : 'Neue feste Buchung', `
+    ${field('Art', radioSeg('type', [['expense', 'Ausgabe'], ['income', 'Einnahme']], r.type))}
+    <div class="grid grid-cols-2 gap-3">
+      ${field(`Betrag (${esc(db.settings.currency)})`, `<input name="amount" class="input text-lg font-semibold" inputmode="decimal" required value="${r.amount !== '' ? Number(r.amount).toFixed(2) : ''}" placeholder="0.00">`)}
+      ${field('Rhythmus', `<select name="freq" class="input">${Object.entries(FREQ).map(([k, l]) => `<option value="${k}" ${k === r.freq ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
+    </div>
+    ${field('Bezeichnung', `<input name="category" class="input" list="cat-list2" required value="${esc(r.category)}" placeholder="z. B. Lohn, Miete, Netflix"><datalist id="cat-list2">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist>`)}
+    ${field('Konto', `<select name="accountId" class="input">${db.accounts.map(a => `<option value="${a.id}" ${a.id === r.accountId ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select>`)}
+    <div class="grid grid-cols-2 gap-3">
+      ${field('Erste Buchung', `<input type="date" name="start" class="input" required value="${r.start}">`)}
+      ${field('Endet <span class="text-soft">(opt.)</span>', `<input type="date" name="end" class="input" value="${r.end || ''}">`)}
+    </div>
+    <p class="text-xs text-soft">Buchungen werden automatisch am Fälligkeitstag eingetragen. Liegt die erste Buchung in der Vergangenheit, werden die bisherigen nachgetragen.</p>
+  `, rule ? 'Speichern' : 'Anlegen', d => {
+    const amount = parseAmount(d.amount);
+    if (!(amount > 0)) { alert('Bitte einen gültigen Betrag größer 0 eingeben.'); return false; }
+    if (d.end && d.end < d.start) { alert('Das Enddatum liegt vor der ersten Buchung.'); return false; }
+    const vals = { type: d.type, amount: round2(amount), category: d.category.trim(), accountId: d.accountId, freq: d.freq, start: d.start, end: d.end };
+    if (rule) Object.assign(rule, vals);
+    else db.recurring.push({ id: uid(), skips: [], note: '', createdAt: Date.now(), ...vals });
+    applyRecurring();
+    commit();
+  });
+}
+
 function openAccountModal(acc) {
   openModal(acc ? 'Konto bearbeiten' : 'Neues Konto', `
     ${field('Name', `<input name="name" class="input" required value="${esc(acc ? acc.name : '')}" placeholder="z. B. Privatkonto, Sparkonto, Bargeld">`)}
-    ${field(`${acc ? 'Aktueller Kontostand' : 'Aktuelles Guthaben'} (${esc(db.settings.currency)})`, `<input name="amount" class="input text-lg font-medium" inputmode="decimal" value="${acc ? accountBalance(acc).toFixed(2) : ''}" placeholder="0.00">`)}
+    ${field(`${acc ? 'Aktueller Kontostand' : 'Aktuelles Guthaben'} (${esc(db.settings.currency)})`, `<input name="amount" class="input text-lg font-semibold" inputmode="decimal" value="${acc ? accountBalance(acc).toFixed(2) : ''}" placeholder="0.00">`)}
     ${acc ? `<p class="text-xs text-soft">Alle Buchungen bleiben erhalten – nur der Startwert des Kontos wird angepasst.</p>` : ''}
   `, acc ? 'Speichern' : 'Konto anlegen', d => {
     const name = d.name.trim(); if (!name) return false;
@@ -1208,11 +2215,12 @@ function openAccountModal(acc) {
   });
 }
 
+/* ---------- Einstellungen ---------- */
 function openSettings() {
-  const counts = `${db.goals.length} Ziele · ${db.entries.length} Einträge · ${db.accounts.length} Konten · ${db.transactions.length} Buchungen`;
+  const counts = `${db.goals.length} Ziele · ${db.entries.length} Einträge · ${db.habits.length} Gewohnheiten · ${db.grades.length} Noten · ${db.transactions.length} Buchungen`;
   const R = window.RoutineApp;
   openModal('Einstellungen', `
-    <div class="rounded-2xl bg-canvas p-4">
+    <div class="rounded-2xl bg-black/[0.035] p-4">
       <div class="flex items-center justify-between gap-3">
         <div class="text-[15px] font-medium">Cloud-Sync</div>
         ${R.user ? `<span class="badge bg-pos/10 text-pos">Aktiv</span>` : `<span class="badge bg-black/[0.06] text-mute">Aus</span>`}
@@ -1226,17 +2234,18 @@ function openSettings() {
         <div class="mt-3"><button type="button" data-action="sync-login" class="btn-primary">Anmelden</button></div>
       `}
     </div>
+    ${field('Darstellung', radioSeg('theme', [['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']], db.settings.theme || 'auto'))}
     ${field('Währung', `<select name="currency" class="input">${currencyOptions()}</select>`)}
-    <div class="rounded-2xl bg-canvas p-4">
+    <div class="rounded-2xl bg-black/[0.035] p-4">
       <div class="text-[15px] font-medium">Datensicherung</div>
-      <p class="mt-1 text-sm text-mute">Alle Daten werden automatisch in diesem Browser gespeichert und bleiben bei Code-Updates erhalten. Für zusätzliche Sicherheit kannst du ein Backup als Datei speichern.</p>
+      <p class="mt-1 text-sm text-mute">Alles wird automatisch gespeichert und bleibt bei Updates erhalten. Zusätzlich kannst du ein Backup als Datei sichern.</p>
       <p class="mt-2 text-xs text-soft">${counts}</p>
       <div class="mt-3 flex flex-wrap gap-2">
         <button type="button" data-action="export" class="btn-dark">Backup exportieren</button>
         <button type="button" data-action="import" class="btn-ghost">Backup importieren</button>
       </div>
     </div>
-  `, 'Speichern', d => { db.settings.currency = d.currency; commit(); });
+  `, 'Speichern', d => { db.settings.currency = d.currency; db.settings.theme = d.theme || 'auto'; applyTheme(); commit(); });
 }
 
 function exportData() {
@@ -1265,26 +2274,79 @@ document.getElementById('import-file').addEventListener('change', async e => {
 });
 
 /* =====================================================================
+   FEIER-ANIMATION (ab 10 Punkten bzw. Note 2- oder besser)
+   ===================================================================== */
+const CHEERS = ['Läuft bei dir!', 'Absolute Maschine!', 'Gehirn auf Turbo!', 'Big Brain Energy!', 'Das war stark!', 'Lehrer: beeindruckt.', 'Nicht schlecht, Herr Specht!', 'Einfach elite.'];
+const EMOJIS = ['🎉', '🚀', '🔥', '🧠', '🏆', '😎', '⚡️', '🥳'];
+function celebrate(value, sys, subject) {
+  const perfect = sys.higherBetter ? value >= 15 : value <= 1;
+  const el = document.createElement('div');
+  el.className = 'celebrate';
+  el.innerHTML = `
+    <canvas></canvas>
+    <div class="celebrate-card">
+      <div class="celebrate-emoji">${perfect ? '👑' : EMOJIS[Math.floor(Math.random() * EMOJIS.length)]}</div>
+      <div class="mt-3 bg-gradient-to-br from-white to-white/60 bg-clip-text text-6xl font-extrabold tracking-tight text-transparent">${fmtG(value)}${sys.higherBetter ? ' <span class="text-3xl">Punkte</span>' : ''}</div>
+      <div class="mt-2 text-xl font-semibold">${perfect ? 'PERFEKT. Mehr geht nicht!' : CHEERS[Math.floor(Math.random() * CHEERS.length)]}</div>
+      <div class="mt-1 text-sm text-white/60">${esc(subject)}</div>
+    </div>`;
+  document.body.appendChild(el);
+  const close = () => { el.style.transition = 'opacity .3s'; el.style.opacity = 0; setTimeout(() => el.remove(), 300); };
+  el.addEventListener('click', close);
+  setTimeout(close, perfect ? 4200 : 3200);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const cv = el.querySelector('canvas'), ctx = cv.getContext('2d'), dpr = window.devicePixelRatio || 1;
+  const W = cv.width = innerWidth * dpr, H = cv.height = innerHeight * dpr;
+  const cols = ['#2997ff', '#30d158', '#7d7aff', '#ff9f0a', '#ff375f', '#64d2ff', '#ffd60a'];
+  const parts = [];
+  const burst = (x, y, n, spread, power) => {
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * spread, v = (power * 0.6 + Math.random() * power) * dpr;
+      parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: (4 + Math.random() * 6) * dpr, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, c: cols[i % cols.length], s: Math.random() < 0.3 ? 'c' : 'r', life: 0 });
+    }
+  };
+  burst(W / 2, H * 0.62, perfect ? 260 : 160, Math.PI * 0.9, 17);
+  setTimeout(() => { burst(0, H, 70, 0.9, 20); burst(W, H, 70, 0.9, 20); }, 220);
+  if (perfect) setTimeout(() => burst(W / 2, H, 160, 1.2, 22), 600);
+  parts.forEach(p => { if (p.x === 0) p.vx = Math.abs(p.vx); });
+  const t0 = performance.now();
+  (function frame(now) {
+    if (!el.isConnected) return;
+    ctx.clearRect(0, 0, W, H);
+    for (const p of parts) {
+      p.vy += 0.38 * dpr; p.vx *= 0.985; p.vy *= 0.985; p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.c;
+      if (p.s === 'c') { ctx.beginPath(); ctx.arc(0, 0, p.r / 2, 0, Math.PI * 2); ctx.fill(); }
+      else ctx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2);
+      ctx.restore();
+    }
+    if (now - t0 < 4500) requestAnimationFrame(frame);
+  })(t0);
+}
+
+/* =====================================================================
    AKTIONEN
    ===================================================================== */
 const findEntry = id => db.entries.find(e => e.id === id);
 const findGoal = id => db.goals.find(g => g.id === id);
 const findTx = id => db.transactions.find(t => t.id === id);
+const byId = (list, id) => list.find(x => x.id === id);
 
 const actions = {
   nav: d => { ui.view = d.view; render(); window.scrollTo({ top: 0 }); },
   settings: () => openSettings(),
   'close-modal': () => closeModal(),
   export: () => exportData(),
+  import: () => document.getElementById('import-file').click(),
   'sync-login': () => openLoginModal(),
   'sync-logout': async () => {
     if (!confirm('Abmelden? Deine Daten bleiben auf diesem Gerät gespeichert, werden aber nicht mehr synchronisiert.')) return;
     try { await window.RoutineApp.signOut?.(); } catch (e) { alert('Abmelden fehlgeschlagen: ' + e.message); }
     closeModal();
   },
-  import: () => document.getElementById('import-file').click(),
 
-  // Einträge
+  // Planer-Einträge
   'new-entry': d => openEntryModal(null, d.date),
   'edit-entry': d => { const e = findEntry(d.id); if (e) openEntryModal(e); },
   'del-entry': d => {
@@ -1294,13 +2356,9 @@ const actions = {
   },
   'del-occ': d => {
     const e = findEntry(d.id); if (!e) return;
-    if (d.mode === 'one') {
-      e.skipDates = [...new Set([...(e.skipDates || []), d.date])];
-    } else if (d.mode === 'future' && d.date > e.date) {
-      e.repeat.until = iso(addDays(fromIso(d.date), -1));
-    } else {   // ganze Serie (oder „ab hier“ beim ersten Termin)
-      db.entries = db.entries.filter(x => x !== e);
-    }
+    if (d.mode === 'one') e.skipDates = [...new Set([...(e.skipDates || []), d.date])];
+    else if (d.mode === 'future' && d.date > e.date) e.repeat.until = iso(addDays(fromIso(d.date), -1));
+    else db.entries = db.entries.filter(x => x !== e);
     closeModal(); commit();
   },
   'toggle-entry': d => {
@@ -1315,16 +2373,33 @@ const actions = {
 
   // Planer
   'plan-mode': d => { ui.planMode = d.val; render(); },
-  'plan-prev': () => { ui.planDate = iso(addDays(fromIso(ui.planDate), ui.planMode === 'week' ? -7 : -1)); render(); },
-  'plan-next': () => { ui.planDate = iso(addDays(fromIso(ui.planDate), ui.planMode === 'week' ? 7 : 1)); render(); },
+  'plan-prev': () => { ui.planDate = ui.planMode === 'month' ? shiftDateMonths(ui.planDate, -1) : iso(addDays(fromIso(ui.planDate), ui.planMode === 'week' ? -7 : -1)); render(); },
+  'plan-next': () => { ui.planDate = ui.planMode === 'month' ? shiftDateMonths(ui.planDate, 1) : iso(addDays(fromIso(ui.planDate), ui.planMode === 'week' ? 7 : 1)); render(); },
   'plan-today': () => { ui.planDate = todayIso(); render(); },
+  'plan-select': d => { ui.planDate = d.date; render(); },
   'open-day': d => { ui.view = 'plan'; ui.planMode = 'day'; ui.planDate = d.date; render(); window.scrollTo({ top: 0 }); },
 
-  // Kalender
-  'cal-prev': () => { ui.calMonth = shiftMonth(ui.calMonth, -1); render(); },
-  'cal-next': () => { ui.calMonth = shiftMonth(ui.calMonth, 1); render(); },
-  'cal-today': () => { ui.calMonth = todayIso().slice(0, 7); ui.calSel = todayIso(); render(); },
-  'cal-select': d => { ui.calSel = d.date; ui.calMonth = d.date.slice(0, 7); render(); },
+  // Routine
+  'routine-tab': d => { ui.routineTab = d.val; render(); },
+  'new-habit': () => openHabitModal(null),
+  'edit-habit': d => { const h = byId(db.habits, d.id); if (h) openHabitModal(h); },
+  'del-habit': d => { const h = byId(db.habits, d.id); if (h && confirm(`Gewohnheit „${h.name}“ inkl. Verlauf löschen?`)) { db.habits = db.habits.filter(x => x !== h); commit(); } },
+  'habit-toggle': d => {
+    const h = byId(db.habits, d.id); if (!h || !d.date || d.date > todayIso()) return;
+    h.log = h.log.includes(d.date) ? h.log.filter(x => x !== d.date) : [...h.log, d.date];
+    commit();
+  },
+  'routine-toggle': d => {
+    const r = byId(db.routines, d.id); if (!r) return;
+    const t = todayIso(), cur = r.log[t] || [];
+    r.log[t] = cur.includes(d.item) ? cur.filter(x => x !== d.item) : [...cur, d.item];
+    commit();
+  },
+  'edit-routine': d => { const r = byId(db.routines, d.id); if (r) openRoutineModal(r); },
+  'open-review': d => { ui.view = 'routine'; ui.routineTab = 'review'; ui.reviewWeek = d.week; render(); window.scrollTo({ top: 0 }); },
+  'review-prev': () => { ui.reviewWeek = iso(addDays(fromIso(ui.reviewWeek || defaultReviewWeek()), -7)); render(); },
+  'review-next': () => { const n = iso(addDays(fromIso(ui.reviewWeek || defaultReviewWeek()), 7)); if (n <= iso(startOfWeek(new Date()))) { ui.reviewWeek = n; render(); } },
+  'review-today': () => { ui.reviewWeek = iso(startOfWeek(new Date())); render(); },
 
   // Ziele
   'goal-filter': d => { ui.goalFilter = d.val; render(); },
@@ -1335,46 +2410,76 @@ const actions = {
   'toggle-action': d => { const a = findGoal(d.goal)?.actions.find(x => x.id === d.id); if (a) { a.done = !a.done; commit(); } },
   'del-action': d => { const g = findGoal(d.goal); if (g) { g.actions = g.actions.filter(x => x.id !== d.id); commit(); } },
 
-  // Finanzen
-  'new-tx': d => openTxModal(null, d.type),
-  'edit-tx': d => { const t = findTx(d.id); if (t) openTxModal(t); },
-  'del-tx': d => { const t = findTx(d.id); if (t && confirm('Buchung löschen?')) { db.transactions = db.transactions.filter(x => x !== t); commit(); } },
-  'fin-prev': () => { ui.finMonth = shiftMonth(ui.finMonth, -1); render(); },
-  'fin-next': () => { ui.finMonth = shiftMonth(ui.finMonth, 1); render(); },
-  'fin-today': () => { ui.finMonth = todayIso().slice(0, 7); render(); },
   // Schule
   'school-tab': d => { ui.schoolTab = d.val; render(); },
   'new-year': () => openYearModal(null),
-  'edit-year': d => { const y = db.schoolYears.find(x => x.id === d.id); if (y) openYearModal(y); },
+  'edit-year': d => { const y = byId(db.schoolYears, d.id); if (y) openYearModal(y); },
   'del-year': d => {
-    const y = db.schoolYears.find(x => x.id === d.id); if (!y) return;
+    const y = byId(db.schoolYears, d.id); if (!y) return;
     const n = db.grades.filter(g => g.yearId === y.id).length;
-    if (!confirm(`Schuljahr „${y.name}“ löschen?${n ? `\n\n${n} Note${n === 1 ? '' : 'n'} dieses Jahres werden ebenfalls gelöscht.` : ''}`)) return;
+    if (!confirm(`Schuljahr „${y.name}“ löschen?${n ? `\n\n${n} Einträge dieses Jahres werden ebenfalls gelöscht.` : ''}`)) return;
     db.schoolYears = db.schoolYears.filter(x => x !== y);
     db.grades = db.grades.filter(g => g.yearId !== y.id);
     ui.schoolYear = null;
     commit();
   },
-  'new-grade': d => openGradeModal(null, d.subject),
-  'edit-grade': d => { const g = db.grades.find(x => x.id === d.id); if (g) openGradeModal(g); },
-  'del-grade': d => { const g = db.grades.find(x => x.id === d.id); if (g && confirm(`Note ${fmtGrade(g.grade)} in ${g.subject} löschen?`)) { db.grades = db.grades.filter(x => x !== g); commit(); } },
+  'new-grade': d => { if (!schoolYear()) return openYearModal(null); openGradeModal(null, { subject: d.subject }); },
+  'edit-grade': d => { const g = byId(db.grades, d.id); if (g) openGradeModal(g); },
+  'del-grade': d => { const g = byId(db.grades, d.id); if (g && confirm(`${fmtG(g.grade)} in ${g.subject} löschen?`)) { db.grades = db.grades.filter(x => x !== g); commit(); } },
+  'grade-calc': d => openCalcModal(d.subject),
+  'new-exam': () => openExamModal(null),
+  'edit-exam': d => { const e = byId(db.exams, d.id); if (e) openExamModal(e); },
+  'del-exam': d => {
+    const ex = byId(db.exams, d.id); if (!ex) return;
+    const linked = db.entries.filter(e => e.examId === ex.id).length;
+    if (!confirm(`Prüfung „${ex.subject}${ex.title ? ' – ' + ex.title : ''}“ löschen?${linked ? `\n\nDie ${linked} zugehörigen Planer-Einträge (Prüfung & Lerneinheiten) werden ebenfalls entfernt.` : ''}`)) return;
+    db.exams = db.exams.filter(x => x !== ex);
+    db.entries = db.entries.filter(e => e.examId !== ex.id);
+    commit();
+  },
+  'exam-grade': d => {
+    const ex = byId(db.exams, d.id); if (!ex) return;
+    if (!schoolYear()) return openYearModal(null);
+    openGradeModal(null, { subject: ex.subject, label: ex.title || 'Prüfung', date: ex.date, examId: ex.id });
+  },
   'new-note': () => openNoteModal(null),
-  'edit-note': d => { const n = db.notes.find(x => x.id === d.id); if (n) openNoteModal(n); },
-  'del-note': d => { const n = db.notes.find(x => x.id === d.id); if (n && confirm(`Notiz „${n.title || 'Ohne Titel'}“ löschen?`)) { db.notes = db.notes.filter(x => x !== n); commit(); } },
+  'edit-note': d => { const n = byId(db.notes, d.id); if (n) openNoteModal(n); },
+  'del-note': d => { const n = byId(db.notes, d.id); if (n && confirm(`Notiz „${n.title || 'Ohne Titel'}“ löschen?`)) { db.notes = db.notes.filter(x => x !== n); commit(); } },
   'new-todo': () => openTodoModal(null),
-  'edit-todo': d => { const t = db.todos.find(x => x.id === d.id); if (t) openTodoModal(t); },
-  'del-todo': d => { const t = db.todos.find(x => x.id === d.id); if (t && confirm(`„${t.title}“ löschen?`)) { db.todos = db.todos.filter(x => x !== t); commit(); } },
-  'toggle-todo': d => { const t = db.todos.find(x => x.id === d.id); if (t) { t.done = !t.done; t.doneAt = t.done ? Date.now() : null; commit(); } },
+  'edit-todo': d => { const t = byId(db.todos, d.id); if (t) openTodoModal(t); },
+  'del-todo': d => { const t = byId(db.todos, d.id); if (t && confirm(`„${t.title}“ löschen?`)) { db.todos = db.todos.filter(x => x !== t); commit(); } },
+  'toggle-todo': d => { const t = byId(db.todos, d.id); if (t) { t.done = !t.done; t.doneAt = t.done ? Date.now() : null; commit(); } },
 
+  // Finanzen
+  'new-tx': d => openTxModal(null, d.type),
+  'edit-tx': d => { const t = findTx(d.id); if (t) openTxModal(t); },
+  'del-tx': d => {
+    const t = findTx(d.id); if (!t || !confirm('Buchung löschen?')) return;
+    const rule = t.recurringId && byId(db.recurring, t.recurringId);
+    if (rule) rule.skips = [...new Set([...rule.skips, t.date])];   // nicht erneut automatisch eintragen
+    db.transactions = db.transactions.filter(x => x !== t);
+    commit();
+  },
+  'fin-prev': () => { ui.finMonth = shiftMonth(ui.finMonth, -1); render(); },
+  'fin-next': () => { ui.finMonth = shiftMonth(ui.finMonth, 1); render(); },
+  'fin-today': () => { ui.finMonth = todayIso().slice(0, 7); render(); },
+  'fin-range': d => { ui.finRange = d.val; render(); },
+  'new-rule': () => openRuleModal(null),
+  'edit-rule': d => { const r = byId(db.recurring, d.id); if (r) openRuleModal(r); },
+  'del-rule': d => {
+    const r = byId(db.recurring, d.id);
+    if (r && confirm(`Feste Buchung „${r.category}“ löschen?\n\nBereits eingetragene Buchungen bleiben erhalten.`)) { db.recurring = db.recurring.filter(x => x !== r); commit(); }
+  },
   'new-account': () => openAccountModal(null),
-  'edit-account': d => { const a = db.accounts.find(x => x.id === d.id); if (a) openAccountModal(a); },
+  'edit-account': d => { const a = byId(db.accounts, d.id); if (a) openAccountModal(a); },
   'del-account': d => {
-    const a = db.accounts.find(x => x.id === d.id); if (!a) return;
+    const a = byId(db.accounts, d.id); if (!a) return;
     if (db.accounts.length === 1) { alert('Mindestens ein Konto muss bestehen bleiben.'); return; }
     const n = db.transactions.filter(t => t.accountId === a.id).length;
     if (!confirm(`Konto „${a.name}“ löschen?${n ? `\n\n${n} zugehörige Buchung${n === 1 ? '' : 'en'} werden ebenfalls gelöscht.` : ''}`)) return;
     db.accounts = db.accounts.filter(x => x !== a);
     db.transactions = db.transactions.filter(t => t.accountId !== a.id);
+    db.recurring.filter(r => r.accountId === a.id).forEach(r => (r.accountId = db.accounts[0].id));
     commit();
   },
 };
@@ -1388,7 +2493,7 @@ const inlineForms = {
   },
   'quick-entry': d => {
     const title = d.title.trim(); if (!title) return;
-    db.entries.push({ id: uid(), title, date: d.date, time: d.time, endTime: d.time ? d.endTime : '', note: '', done: false, createdAt: Date.now() });
+    db.entries.push({ id: uid(), title, date: d.date, time: d.time, endTime: d.time ? d.endTime : '', note: '', done: false, doneDates: [], skipDates: [], createdAt: Date.now() });
     commit('[data-form="quick-entry"] input[name="title"]');
   },
   'quick-todo': d => {
@@ -1396,11 +2501,20 @@ const inlineForms = {
     db.todos.push({ id: uid(), title, due: d.due, subject: d.subject.trim(), done: false, createdAt: Date.now() });
     commit('[data-form="quick-todo"] input[name="title"]');
   },
+  review: d => {
+    const id = 'w' + d.week, prev = byId(db.reviews, id);
+    const vals = { good: d.good.trim(), bad: d.bad.trim(), focus: d.focus.trim(), stats: weekStats(d.week), updatedAt: Date.now() };
+    if (!vals.good && !vals.bad && !vals.focus) return;
+    if (prev) Object.assign(prev, vals);
+    else db.reviews.push({ id, week: d.week, createdAt: Date.now(), ...vals });
+    ui.reviewWeek = d.week;
+    commit();
+  },
 };
 
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-action]');
-  if (!el) return;
+  if (!el || el.disabled) return;
   const fn = actions[el.dataset.action];
   if (fn) { e.preventDefault(); fn(el.dataset, el); }
 });
@@ -1415,22 +2529,61 @@ document.addEventListener('change', e => {
   if (ch === 'plan-date' && v) { ui.planDate = v; render(); }
   if (ch === 'currency' && v) { db.settings.currency = v; commit(); }
   if (ch === 'school-year' && v) { ui.schoolYear = v; render(); }
+  if (ch === 'fin-account' && v) { ui.finAccount = v; render(); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal(); });
+
+// Tooltip für Liniendiagramme
+document.addEventListener('pointermove', e => {
+  const c = e.target.closest?.('[data-chart]');
+  document.querySelectorAll('.chart.hovering').forEach(x => {
+    if (x === c) return;
+    x.classList.remove('hovering');
+    x.querySelector('.chart-guide').classList.add('hidden');
+    x.querySelector('.chart-tip').classList.add('hidden');
+  });
+  if (!c) return;
+  const pts = JSON.parse(c.dataset.chart), r = c.getBoundingClientRect();
+  const fx = (e.clientX - r.left) / r.width;
+  let best = 0;
+  pts.forEach((p, i) => { if (Math.abs(p.x - fx) < Math.abs(pts[best].x - fx)) best = i; });
+  const p = pts[best], g = c.querySelector('.chart-guide'), tip = c.querySelector('.chart-tip');
+  c.classList.add('hovering');
+  g.classList.remove('hidden'); g.style.left = p.x * 100 + '%';
+  tip.classList.remove('hidden');
+  tip.innerHTML = '<div class="font-semibold"></div><div class="opacity-60"></div>';
+  tip.children[0].textContent = p.t; tip.children[1].textContent = p.l || '';
+  tip.style.left = clamp(p.x * 100, 10, 90) + '%'; tip.style.top = p.y * 100 + '%';
+});
 
 /* =====================================================================
    RENDERING
    ===================================================================== */
 const VIEWS = {
   overview: ['Übersicht', viewOverview, 'home'],
+  routine: ['Routine', viewRoutine, 'flame'],
+  plan: ['Planer', viewPlan, 'calendar'],
   goals: ['Ziele', viewGoals, 'flag'],
-  plan: ['Planer', viewPlan, 'list'],
-  calendar: ['Kalender', viewCalendar, 'calendar'],
   school: ['Schule', viewSchool, 'school'],
   finance: ['Finanzen', viewFinance, 'wallet'],
+  stats: ['Statistik', viewStats, 'chart'],
 };
 
 function commit(refocus) { save(); render(refocus); }
+
+function countUp(root) {
+  root.querySelectorAll('[data-count]').forEach(el => {
+    const to = +el.dataset.count, f = COUNT_FMT[el.dataset.fmt];
+    if (!isFinite(to) || !f) return;
+    const t0 = performance.now(), dur = 1000;
+    const step = now => {
+      const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 4);
+      el.textContent = f(to * e);
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
 
 function render(refocus) {
   if (!VIEWS[ui.view]) ui.view = 'overview';
@@ -1438,14 +2591,35 @@ function render(refocus) {
   document.getElementById('nav').innerHTML = Object.entries(VIEWS)
     .map(([k, [label]]) => `<button data-action="nav" data-view="${k}" class="nav-link ${k === ui.view ? 'on' : ''}">${label}</button>`).join('');
   document.getElementById('tabbar').innerHTML = Object.entries(VIEWS)
-    .map(([k, [label, , ic]]) => `<button data-action="nav" data-view="${k}" class="flex flex-col items-center gap-0.5 pb-1.5 pt-2 text-[10px] font-medium transition ${k === ui.view ? 'text-accent' : 'text-soft'}">${icon(ic, 'h-[22px] w-[22px]', k === ui.view ? 2.1 : 1.7)}<span>${label}</span></button>`).join('');
+    .map(([k, [label, , ic]]) => `<button data-action="nav" data-view="${k}" class="relative flex flex-col items-center gap-0.5 pb-1.5 pt-2 text-[10px] font-medium transition ${k === ui.view ? 'text-accent' : 'text-soft'}">
+      ${k === ui.view ? '<span class="absolute top-0 h-[2px] w-6 rounded-full bg-accent shadow-[0_0_10px_rgb(var(--accent))]"></span>' : ''}
+      ${icon(ic, 'h-[22px] w-[22px]', k === ui.view ? 2.1 : 1.7)}<span>${label}</span></button>`).join('');
   const y = window.scrollY;
   const animate = render.last !== ui.view;   // nur beim Bereichswechsel animieren
   render.last = ui.view;
-  document.getElementById('view').innerHTML = `<div class="${animate ? 'fade-in' : ''}">${VIEWS[ui.view][1]()}</div>`;
+  const view = document.getElementById('view');
+  view.innerHTML = `<div class="${animate ? 'fade-in' : ''}">${VIEWS[ui.view][1]()}</div>`;
+  if (animate) countUp(view);
+  else view.querySelectorAll('.chart-line, .bar, .ring-arc').forEach(x => (x.style.animation = 'none'));
   window.scrollTo({ top: y });
   if (refocus) document.querySelector(refocus)?.focus();
 }
+
+function applyTheme() {
+  const t = db.settings.theme || 'auto', root = document.documentElement;
+  if (t === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', t);
+  const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.getElementById('meta-theme').content = dark ? '#0e0e10' : '#fbfbfd';
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
+
+// Neuer Tag (App lange offen / aus dem Hintergrund geholt): feste Buchungen nachtragen, Ansicht aktualisieren
+let lastDay = todayIso();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (applyRecurring()) save();
+  if (lastDay !== todayIso()) { lastDay = todayIso(); ui.planDate = lastDay; render(); }
+});
 
 /* =====================================================================
    SCHNITTSTELLE FÜR DEN CLOUD-SYNC (wird vom Firebase-Modul unten genutzt)
@@ -1453,18 +2627,20 @@ function render(refocus) {
 const SYNC_STATES = {
   off:     ['', ''],
   syncing: ['bg-soft animate-pulse', 'Synchronisiere …'],
-  ok:      ['bg-pos', 'Synchronisiert'],
-  offline: ['bg-[#ff9f0a]', 'Offline – wird später synchronisiert'],
+  ok:      ['bg-pos shadow-[0_0_8px_rgb(var(--pos))]', 'Synchronisiert'],
+  offline: ['bg-warn', 'Offline – wird später synchronisiert'],
   error:   ['bg-neg', 'Sync-Fehler'],
 };
 window.RoutineApp = {
   user: null,
   sync: { state: 'off', msg: '' },
+  listKeys: LIST_KEYS,
   getData: () => db,
   // Daten aus der Cloud übernehmen (lokal sichern, aber keinen Upload auslösen)
-  replaceData(data) { db = migrate(data); save(true); render(); },
-  isEmpty: d => !d.goals.length && !d.entries.length && !d.transactions.length &&
-    !d.schoolYears.length && !d.notes.length && !d.todos.length &&
+  replaceData(data) { db = migrate(data); applyRecurring(); save(true); applyTheme(); render(); },
+  isEmpty: d => !d.goals.length && !d.entries.length && !d.transactions.length && !d.recurring.length &&
+    !d.schoolYears.length && !d.notes.length && !d.todos.length && !d.exams.length &&
+    !d.habits.length && !d.reviews.length && !d.routines.some(r => r.items.length) &&
     d.accounts.length <= 1 && !(Number(d.accounts[0]?.startBalance) || 0),
   modalOpen: () => !modal.classList.contains('hidden'),
   setUser(email) { this.user = email; },
@@ -1510,11 +2686,13 @@ function openLoginModal() {
   });
 }
 
-// Statische Icons
-document.querySelector('[data-action="settings"]').innerHTML = icon('sliders', 'h-[18px] w-[18px]');
-document.querySelectorAll('#modal [data-action="close-modal"].icon-btn').forEach(b => (b.innerHTML = icon('close')));
+/* ===================== START ===================== */
+document.getElementById('settings-btn').innerHTML = icon('sliders', 'h-[18px] w-[18px]');
+document.getElementById('modal-close').innerHTML = icon('close');
 document.getElementById('saved').style.opacity = 0;
-
+applyRecurring();
+save(true);
+applyTheme();
 render();
 </script>
 
@@ -1548,15 +2726,25 @@ const setSt = patch => localStorage.setItem(SYNC_KEY, JSON.stringify({ ...st(), 
 
 let fb = null, user = null, unsub = null, timer = null, seq = 0, pendingRemote = null;
 
-// Vereinigt zwei Datenstände anhand der IDs – bei gleicher ID gewinnt „b“ (lokal)
+// Vereinigt zwei Datenstände anhand der IDs – bei gleicher ID gewinnt „b“ (lokal).
+// Abhak-Verläufe (Gewohnheiten, Routinen) werden zusammengeführt statt ersetzt.
 function mergeData(a, b) {
   const out = { ...a, ...b, settings: { ...(a.settings || {}), ...(b.settings || {}) } };
   // Leeres Standard-„Hauptkonto“ eines Geräts nicht doppelt übernehmen
   const used = new Set((b.transactions || []).map(t => t.accountId));
   const bAccounts = (b.accounts || []).filter(x => !((a.accounts || []).length && x.name === 'Hauptkonto' && !Number(x.startBalance) && !used.has(x.id)));
-  for (const k of ['goals', 'entries', 'accounts', 'transactions', 'schoolYears', 'grades', 'notes', 'todos']) {
+  for (const k of A.listKeys) {
     const map = new Map((a[k] || []).map(x => [x.id, x]));
-    (k === 'accounts' ? bAccounts : (b[k] || [])).forEach(x => map.set(x.id, x));
+    (k === 'accounts' ? bAccounts : (b[k] || [])).forEach(x => {
+      const prev = map.get(x.id);
+      if (prev && k === 'habits') x = { ...x, log: [...new Set([...(prev.log || []), ...(x.log || [])])] };
+      if (prev && k === 'routines') {
+        const log = { ...(prev.log || {}) };
+        for (const [day, ids] of Object.entries(x.log || {})) log[day] = [...new Set([...(log[day] || []), ...ids])];
+        x = { ...x, items: (x.items || []).length ? x.items : (prev.items || []), log };
+      }
+      map.set(x.id, x);
+    });
     out[k] = [...map.values()];
   }
   return out;
