@@ -221,7 +221,7 @@ const defaults = () => ({
   transactions: [],   // { id, accountId, type: 'income'|'expense', amount, category, date, note, createdAt, recurringId? }
   recurring: [],      // { id, type, amount, category, accountId, freq: 'weekly'|'monthly'|'quarterly'|'yearly', start, end, note, skips: [], createdAt }
   schoolYears: [],    // { id, name, current, system: 'grades' (Noten 1–6) | 'points' (Kursstufe 0–15), createdAt }
-  subjects: [],       // { id, yearId, name, weight (Gewichtung im Gesamtschnitt), createdAt }
+  subjects: [],       // { id, yearId, name, weight (Gewichtung im Gesamtschnitt), parts: [{ id, name, pct }] (zusammen 100 %), createdAt }
   grades: [],         // { id, yearId, subject, grade, weight, label, date, createdAt }
   exams: [],          // { id, yearId, subject, title, date, time, createdAt }
   notes: [],          // { id, title, body, subject, createdAt, updatedAt }
@@ -258,12 +258,15 @@ function migrate(d) {
   // Fächer als eigene Einträge (mit Gewichtung) – bestehende Noten bekommen ihr Fach automatisch
   const seenSub = new Set();
   out.subjects = out.subjects.filter(x => { const k = x.yearId + '|' + x.name; if (seenSub.has(k)) return false; seenSub.add(k); return true; });
-  out.subjects.forEach(x => { if (!(Number(x.weight) > 0)) x.weight = 1; });
+  out.subjects.forEach(x => {
+    if (!(Number(x.weight) > 0)) x.weight = 1;
+    if (!Array.isArray(x.parts) || !x.parts.length) x.parts = defaultParts();
+  });
   out.grades.forEach(g => {
     const k = g.yearId + '|' + g.subject;
     if (!g.subject || seenSub.has(k)) return;
     seenSub.add(k);
-    out.subjects.push({ id: subjectId(g.yearId, g.subject), yearId: g.yearId, name: g.subject, weight: 1, createdAt: Date.now() });
+    out.subjects.push({ id: subjectId(g.yearId, g.subject), yearId: g.yearId, name: g.subject, weight: 1, parts: defaultParts(), createdAt: Date.now() });
   });
   out.habits.forEach(h => {
     if (!Array.isArray(h.log)) h.log = [];
@@ -312,6 +315,8 @@ function save(silent) {
 
 /* ===================== HELFER ===================== */
 function subjectId(yearId, name) { return 's-' + yearId + '-' + name; }   // feste ID → keine Duplikate beim Sync
+// Standard-Bereiche eines Fachs (feste IDs → beim Sync auf allen Geräten gleich)
+function defaultParts() { return [{ id: 'p1', name: 'Schriftlich', pct: 50 }, { id: 'p2', name: 'Mündlich', pct: 50 }]; }
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function pad(n) { return String(n).padStart(2, '0'); }
 function iso(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
@@ -675,13 +680,26 @@ const allSubjects = () => [...new Set([...db.subjects.map(x => ({ subject: x.nam
 const subjectList = () => `<datalist id="subj-list">${allSubjects().map(s => `<option value="${esc(s)}">`).join('')}</datalist>`;
 const subjectWeight = x => Number(x.weight) > 0 ? Number(x.weight) : 1;
 const findSubject = (yearId, name) => db.subjects.find(x => x.yearId === yearId && x.name === name);
+const partsOf = sub => sub && Array.isArray(sub.parts) && sub.parts.length ? sub.parts : defaultParts();
+// Noten ohne (gültigen) Bereich zählen zum ersten Bereich
+const partOfGrade = (g, sub) => { const ps = partsOf(sub); return ps.find(x => x.id === g.partId) || ps[0]; };
+// Fachschnitt: Schnitt je Bereich, gewichtet mit den Prozenten. Bereiche ohne Noten werden (noch) nicht gezählt.
+function subjectAvg(sub, grades) {
+  return weightedMean(partsOf(sub)
+    .map(pt => ({ v: gradeAvg(grades.filter(g => partOfGrade(g, sub).id === pt.id)), w: Number(pt.pct) || 0 }))
+    .filter(x => x.v != null && x.w > 0));
+}
 function subjectsOf(yearId) {
   return db.subjects.filter(x => x.yearId === yearId)
     .sort((a, b) => a.name.localeCompare(b.name, 'de'))
     .map(x => {
       const grades = db.grades.filter(g => g.yearId === yearId && g.subject === x.name)
         .sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.createdAt - b.createdAt);
-      return { id: x.id, name: x.name, weight: subjectWeight(x), grades, avg: gradeAvg(grades) };
+      const parts = partsOf(x).map(pt => {
+        const gs = grades.filter(g => partOfGrade(g, x).id === pt.id);
+        return { ...pt, n: gs.length, avg: gradeAvg(gs) };
+      });
+      return { id: x.id, name: x.name, weight: subjectWeight(x), raw: x, parts, grades, avg: subjectAvg(x, grades) };
     });
 }
 // Gesamtschnitt: Fachschnitte, gewichtet mit der Fach-Gewichtung
@@ -696,7 +714,7 @@ function yearAverageTimeline(yearId) {
   const bySub = {};
   return list.map(g => {
     (bySub[g.subject] ||= []).push(g);
-    const v = weightedMean(Object.entries(bySub).map(([name, gs]) => ({ v: gradeAvg(gs), w: subjectWeight(findSubject(yearId, name) || {}) })));
+    const v = weightedMean(Object.entries(bySub).map(([name, gs]) => ({ v: subjectAvg(findSubject(yearId, name), gs), w: subjectWeight(findSubject(yearId, name) || {}) })).filter(x => x.v != null));
     return { y: v, label: g.date ? fmt.dm(fromIso(g.date)) : '', sub: `${g.subject}: ${fmtG(g.grade)}` };
   });
 }
@@ -1428,16 +1446,30 @@ function subjectCard(s, sys) {
         <div class="text-xs text-soft">${sys.higherBetter && s.avg != null ? `Ø Punkte · ≈ ${numDE(pointsToGrade(s.avg), 1)}` : 'Schnitt'}</div>
       </div>
     </div>
-    ${s.grades.length >= 2 ? `<div class="mt-4">${areaChart({ points: s.grades.map(g => ({ y: Number(g.grade), label: '', tip: `${fmtG(g.grade)} ${sys.higherBetter ? 'P.' : ''}`, sub: g.label || (g.date ? fmt.short(fromIso(g.date)) : '') })), height: 54, color: 'var(--accent)', invert: !sys.higherBetter, domain: sys.higherBetter ? [0, 15] : [1, 6], axis: false })}</div>` : ''}
+
+    <!-- Bereiche (z. B. Schriftlich 50 % · Mündlich 50 %) -->
+    <div class="mt-4 grid gap-2" style="grid-template-columns:repeat(${Math.min(s.parts.length, 3)},minmax(0,1fr))">
+      ${s.parts.map(pt => `
+        <div class="rounded-2xl bg-black/[0.04] px-3 py-2.5">
+          <div class="truncate text-[12px] font-medium text-mute" title="${esc(pt.name)}">${esc(pt.name)}</div>
+          <div class="mt-0.5 flex items-baseline justify-between gap-1">
+            <span class="num text-lg font-semibold ${gradeTone(pt.avg, sys)}">${fmtAvg(pt.avg, sys)}</span>
+            <span class="num shrink-0 text-[11px] text-soft">${fmtG(pt.pct)} %</span>
+          </div>
+          <div class="mt-1.5 h-1 overflow-hidden rounded-full bg-black/[0.07]"><span class="block h-full rounded-full bg-gradient-to-r from-accent to-violet" style="width:${pt.pct}%"></span></div>
+        </div>`).join('')}
+    </div>
+
+    ${s.grades.length >= 2 ? `<div class="mt-4">${areaChart({ points: s.grades.map(g => ({ y: Number(g.grade), label: '', tip: `${fmtG(g.grade)} ${sys.higherBetter ? 'P.' : ''}`, sub: `${partOfGrade(g, s.raw).name}${g.label ? ' · ' + g.label : ''}` })), height: 54, color: 'var(--accent)', invert: !sys.higherBetter, domain: sys.higherBetter ? [0, 15] : [1, 6], axis: false })}</div>` : ''}
     ${s.grades.length ? '' : `<p class="mt-3 text-[15px] text-mute">Noch keine ${sys.higherBetter ? 'Punkte' : 'Noten'}.</p>`}
     <ul class="mt-3 divide-y divide-black/[0.06]">
       ${s.grades.map(g => `
-        <li class="group flex items-center gap-3 py-2.5">
+        <li class="group/row flex items-center gap-3 py-2.5">
           <div class="min-w-0 flex-1">
-            <div class="truncate text-[15px]">${esc(g.label || (sys.higherBetter ? 'Ergebnis' : 'Note'))}</div>
-            <div class="text-[13px] text-soft">${g.date ? fmt.short(fromIso(g.date)) : ''}${weightOf(g) !== 1 ? ` · zählt ${fmtG(weightOf(g))}-fach` : ''}</div>
+            <div class="truncate text-[15px]">${esc(g.label || partOfGrade(g, s.raw).name)}</div>
+            <div class="text-[13px] text-soft">${g.label ? esc(partOfGrade(g, s.raw).name) + (g.date ? ' · ' : '') : ''}${g.date ? fmt.short(fromIso(g.date)) : ''}${weightOf(g) !== 1 ? ` · zählt ${fmtG(weightOf(g))}-fach` : ''}</div>
           </div>
-          <div class="flex shrink-0 gap-0.5 md:opacity-0 md:group-hover:opacity-100">
+          <div class="flex shrink-0 gap-0.5 md:opacity-0 md:group-hover/row:opacity-100">
             <button data-action="edit-grade" data-id="${g.id}" class="icon-btn !h-7 !w-7" aria-label="Bearbeiten">${icon('edit', 'h-3.5 w-3.5')}</button>
             <button data-action="del-grade" data-id="${g.id}" class="icon-btn !h-7 !w-7 hover:!text-neg" aria-label="Löschen">${icon('trash', 'h-3.5 w-3.5')}</button>
           </div>
@@ -1918,9 +1950,11 @@ function syncRepeatUI() {
 modalForm.addEventListener('input', e => {
   if (['freq', 'interval'].includes(e.target.name)) syncRepeatUI();
   if (modalForm.dataset.calc) calcUpdate();
+  if (e.target.name === 'partPct') syncPartsSum();
 });
 modalForm.addEventListener('change', e => {
   if (e.target.name === 'freq') syncRepeatUI();
+  if (e.target.name === 'subject' && modalForm.querySelector('[data-part-select]')) syncPartSelect();
   if (e.target.name === 'studyOn') modalForm.querySelector('[data-study]')?.classList.toggle('hidden', !e.target.checked);
 });
 
@@ -2014,47 +2048,95 @@ function openYearModal(year) {
   });
 }
 
+const partRow = pt => `
+  <div data-part class="flex items-center gap-2">
+    <input type="hidden" name="partId" value="${esc(pt.id)}">
+    <input name="partName" class="input min-w-0 flex-1" required value="${esc(pt.name)}" placeholder="z. B. Praxis">
+    <div class="relative w-[5.5rem] shrink-0">
+      <input name="partPct" class="input !pr-8 text-right" inputmode="decimal" required value="${pt.pct === '' ? '' : fmtG(pt.pct)}" placeholder="0">
+      <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-soft">%</span>
+    </div>
+    <button type="button" data-action="part-del" class="icon-btn shrink-0 hover:!text-neg" aria-label="Bereich entfernen">${icon('trash')}</button>
+  </div>`;
+function partsSum() { return [...modalForm.querySelectorAll('[name="partPct"]')].reduce((a, el) => a + (parseAmount(el.value) || 0), 0); }
+function syncPartsSum() {
+  const el = modalForm.querySelector('[data-parts-sum]'); if (!el) return;
+  const sum = round2(partsSum()), ok = Math.abs(sum - 100) < 0.01;
+  el.className = `num text-sm font-semibold ${ok ? 'text-pos' : 'text-neg'}`;
+  el.innerHTML = ok ? `${icon('check', 'mr-1 inline h-3.5 w-3.5 align-[-2px]', 3)}100 %` : `${numDE(sum, sum % 1 ? 1 : 0)} % von 100 %`;
+}
+
 function openSubjectModal(sub, presetName = '', after = null) {
   const y = sub ? db.schoolYears.find(x => x.id === sub.yearId) : schoolYear();
+  const parts = sub ? partsOf(sub) : defaultParts();
   openModal(sub ? 'Fach bearbeiten' : 'Neues Fach', `
-    ${field('Fach', `<input name="name" class="input" required value="${esc(sub ? sub.name : presetName)}" placeholder="z. B. Mathematik" list="subj-list">${subjectList()}`)}
+    ${field('Fach', `<input name="name" class="input" required value="${esc(sub ? sub.name : presetName)}" placeholder="z. B. Sport" list="subj-list">${subjectList()}`)}
     ${field('Gewichtung im Gesamtschnitt', `<input name="weight" class="input text-lg font-semibold" inputmode="decimal" required value="${sub ? fmtG(subjectWeight(sub)) : ''}" placeholder="z. B. 1 oder 2">`)}
-    <p class="-mt-2 text-xs text-soft">1 = zählt einfach, 2 = zählt doppelt (z. B. Hauptfach / Leistungsfach). Kannst du später jederzeit ändern.</p>
-  `, sub ? 'Speichern' : 'Fach anlegen', d => {
+    <p class="-mt-2 text-xs text-soft">1 = zählt einfach, 2 = zählt doppelt (z. B. Hauptfach / Leistungsfach).</p>
+    <div class="rounded-2xl bg-black/[0.035] p-4">
+      <div class="mb-1 text-[15px] font-medium">Wie zählen die Bereiche?</div>
+      <p class="mb-3 text-xs text-soft">z. B. Schriftlich 50 %, Mündlich 30 %, Praxis 20 %. Zusammen müssen es genau 100 % sein.</p>
+      <div data-parts class="space-y-2">${parts.map(partRow).join('')}</div>
+      <div class="mt-3 flex items-center justify-between">
+        <button type="button" data-action="part-add" class="btn-link">${icon('plus', 'h-3.5 w-3.5', 2)} Bereich hinzufügen</button>
+        <span data-parts-sum></span>
+      </div>
+    </div>
+    <p class="-mt-2 text-xs text-soft">Alles lässt sich später jederzeit ändern. Noten eines gelöschten Bereichs zählen danach zum ersten Bereich.</p>
+  `, sub ? 'Speichern' : 'Fach anlegen', (d, fd) => {
     const name = d.name.trim(), weight = parseAmount(d.weight);
     if (!name) return false;
     if (!(weight > 0)) { alert('Bitte eine Gewichtung größer 0 eingeben (z. B. 1 oder 2).'); return false; }
     const dup = findSubject(y.id, name);
     if (dup && dup !== sub) { alert(`„${name}“ gibt es in diesem Schuljahr schon.`); return false; }
+    const ids = fd.getAll('partId'), names = fd.getAll('partName').map(x => x.trim()), pcts = fd.getAll('partPct').map(parseAmount);
+    if (names.some(x => !x)) { alert('Bitte jedem Bereich einen Namen geben.'); return false; }
+    if (new Set(names.map(x => x.toLowerCase())).size !== names.length) { alert('Zwei Bereiche haben denselben Namen.'); return false; }
+    if (pcts.some(x => !(x > 0))) { alert('Jeder Bereich braucht einen Anteil größer 0 %.'); return false; }
+    const sum = pcts.reduce((a, b) => a + b, 0);
+    if (Math.abs(sum - 100) > 0.01) { alert(`Die Bereiche ergeben zusammen ${numDE(sum, sum % 1 ? 1 : 0)} %. Es müssen genau 100 % sein.`); return false; }
+    const newParts = ids.map((id, i) => ({ id, name: names[i], pct: round2(pcts[i]) }));
     if (sub) {
       if (sub.name !== name) db.grades.forEach(g => { if (g.yearId === sub.yearId && g.subject === sub.name) g.subject = name; });
-      Object.assign(sub, { name, weight: round2(weight) });
-    } else db.subjects.push({ id: subjectId(y.id, name), yearId: y.id, name, weight: round2(weight), createdAt: Date.now() });
+      Object.assign(sub, { name, weight: round2(weight), parts: newParts });
+    } else db.subjects.push({ id: subjectId(y.id, name), yearId: y.id, name, weight: round2(weight), parts: newParts, createdAt: Date.now() });
     commit();
     if (after) setTimeout(after, 0);
   });
+  syncPartsSum();
+}
+
+const partOptions = (yearId, subjectName, sel) => partsOf(findSubject(yearId, subjectName))
+  .map(pt => `<option value="${esc(pt.id)}" ${pt.id === sel ? 'selected' : ''}>${esc(pt.name)} (${fmtG(pt.pct)} %)</option>`).join('');
+function syncPartSelect() {
+  const sel = modalForm.querySelector('[data-part-select]');
+  sel.innerHTML = partOptions(sel.dataset.year, modalForm.subject.value, sel.value);
 }
 
 function openGradeModal(grade, preset = {}) {
   const y = grade ? db.schoolYears.find(x => x.id === grade.yearId) : schoolYear();
-  const g = grade || { subject: preset.subject || '', grade: '', weight: 1, label: preset.label || '', date: preset.date || todayIso(), yearId: y.id, examId: preset.examId };
-  const sys = sysOf(y);
   const subs = subjectsOf(y.id);
+  const g = grade || { subject: preset.subject || subs[0]?.name || '', grade: '', weight: 1, label: preset.label || '', date: preset.date || todayIso(), yearId: y.id, examId: preset.examId, partId: preset.partId };
+  const sys = sysOf(y);
+  const curPart = partOfGrade(g, findSubject(y.id, g.subject)).id;
   openModal(grade ? 'Eintrag bearbeiten' : (sys.higherBetter ? 'Neue Punkte' : 'Neue Note'), `
-    ${field('Fach', `<select name="subject" class="input" required>${subs.map(x => `<option value="${esc(x.name)}" ${x.name === g.subject ? 'selected' : ''}>${esc(x.name)} (×${fmtG(x.weight)})</option>`).join('')}</select>`)}
+    <div class="grid grid-cols-2 gap-3">
+      ${field('Fach', `<select name="subject" class="input" required>${subs.map(x => `<option value="${esc(x.name)}" ${x.name === g.subject ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`)}
+      ${field('Bereich', `<select name="partId" class="input" data-part-select data-year="${esc(y.id)}">${partOptions(y.id, g.subject, curPart)}</select>`)}
+    </div>
     <div class="grid grid-cols-2 gap-3">
       ${field(sys.higherBetter ? 'Punkte (0–15)' : 'Note (1–6)', `<input name="grade" class="input text-lg font-semibold" inputmode="${sys.higherBetter ? 'numeric' : 'decimal'}" required value="${g.grade === '' ? '' : fmtG(g.grade)}" placeholder="${sys.ph}">`)}
-      ${field('Zählt im Fach', `<input name="weight" class="input" inputmode="decimal" value="${fmtG(weightOf(g))}">`)}
+      ${field('Zählt im Bereich', `<input name="weight" class="input" inputmode="decimal" value="${fmtG(weightOf(g))}">`)}
     </div>
-    <p class="-mt-2 text-xs text-soft">„Zählt im Fach“: z. B. Klausur 2, mündlich 1.</p>
-    ${field('Bezeichnung <span class="text-soft">(optional)</span>', `<input name="label" class="input" value="${esc(g.label)}" placeholder="z. B. Klausur 1, GFS, mündlich">`)}
+    <p class="-mt-2 text-xs text-soft">„Zählt im Bereich“: normalerweise 1. Zählt eine Arbeit doppelt so viel wie die anderen, trag 2 ein.</p>
+    ${field('Bezeichnung <span class="text-soft">(optional)</span>', `<input name="label" class="input" value="${esc(g.label)}" placeholder="z. B. Klausur 1, GFS, Referat">`)}
     ${field('Datum', `<input type="date" name="date" class="input" value="${g.date || ''}">`)}
   `, grade ? 'Speichern' : 'Hinzufügen', d => {
     const subject = (d.subject || '').trim(); if (!subject) return false;
     const value = parseGrade(d.grade, sys);
     if (isNaN(value)) { alert(sys.higherBetter ? 'Bitte ganze Punkte zwischen 0 und 15 eingeben.' : 'Bitte eine Note zwischen 1 und 6 eingeben (z. B. 2,5 oder 2-).'); return false; }
     const w = parseAmount(d.weight);
-    const vals = { subject, grade: value, weight: w > 0 ? w : 1, label: d.label.trim(), date: d.date, yearId: y.id };
+    const vals = { subject, partId: d.partId, grade: value, weight: w > 0 ? w : 1, label: d.label.trim(), date: d.date, yearId: y.id };
     if (grade) Object.assign(grade, vals);
     else db.grades.push({ id: uid(), createdAt: Date.now(), examId: g.examId || null, ...vals });
     ui.schoolYear = y.id;
@@ -2065,18 +2147,17 @@ function openGradeModal(grade, preset = {}) {
 
 function openCalcModal(subject) {
   const y = schoolYear(), sys = sysOf(y);
-  const list = db.grades.filter(g => g.yearId === y.id && g.subject === subject);
-  const avg = gradeAvg(list);
-  const W = list.reduce((s, g) => s + weightOf(g), 0);
+  const s = subjectsOf(y.id).find(x => x.name === subject);
   openModal(`Notenrechner`, `
     <div class="card-hero !p-5">
       <div class="text-[11px] font-semibold uppercase tracking-[0.1em] text-white/50">${esc(subject)} · aktuell</div>
-      <div class="mt-1 text-4xl font-bold tracking-tight">${fmtAvg(avg, sys)}</div>
-      <div class="text-sm text-white/60">${list.length} Einträge · Gewichtung gesamt ${fmtG(W)}</div>
+      <div class="mt-1 text-4xl font-bold tracking-tight">${fmtAvg(s.avg, sys)}</div>
+      <div class="text-sm text-white/60">${s.parts.map(pt => `${esc(pt.name)} ${fmtG(pt.pct)} %: ${fmtAvg(pt.avg, sys)}`).join(' · ')}</div>
     </div>
+    ${field('Ziel-Schnitt im Fach', `<input name="target" class="input text-lg font-semibold" inputmode="decimal" value="${sys.higherBetter ? '10' : '2,0'}">`)}
     <div class="grid grid-cols-2 gap-3">
-      ${field('Ziel-Schnitt', `<input name="target" class="input text-lg font-semibold" inputmode="decimal" value="${sys.higherBetter ? '10' : '2,0'}">`)}
-      ${field('Gewichtung nächste', `<input name="weight" class="input" inputmode="decimal" value="1">`)}
+      ${field('Nächste Note in', `<select name="partId" class="input">${partOptions(y.id, subject, s.parts[0].id)}</select>`)}
+      ${field('Zählt im Bereich', `<input name="weight" class="input" inputmode="decimal" value="1">`)}
     </div>
     <div id="calc-out" class="rounded-2xl bg-black/[0.035] p-4"></div>
   `, null);
@@ -2086,22 +2167,25 @@ function openCalcModal(subject) {
 function calcUpdate() {
   const out = document.getElementById('calc-out'); if (!out) return;
   const subject = modalForm.dataset.calc, y = schoolYear(), sys = sysOf(y);
+  const sub = findSubject(y.id, subject);
   const list = db.grades.filter(g => g.yearId === y.id && g.subject === subject);
-  const S = list.reduce((s, g) => s + Number(g.grade) * weightOf(g), 0), W = list.reduce((s, g) => s + weightOf(g), 0);
-  const target = parseAmount(modalForm.target.value), w = parseAmount(modalForm.weight.value);
+  const target = parseAmount(modalForm.target.value), w = parseAmount(modalForm.weight.value), partId = modalForm.partId.value;
   if (!isFinite(target) || !(w > 0)) { out.innerHTML = '<span class="text-soft">Bitte Ziel und Gewichtung eingeben.</span>'; return; }
-  const need = (target * (W + w) - S) / w;
+  // Durchprobieren: Welche Note in diesem Bereich bringt den Fachschnitt aufs Ziel?
+  const avgWith = x => subjectAvg(sub, [...list, { grade: x, weight: w, partId }]);
   let html;
   if (sys.higherBetter) {
-    const p = Math.ceil(need - 1e-9);
-    html = p > 15 ? `<div class="text-neg font-semibold">Mit einer Arbeit nicht mehr erreichbar.</div><div class="text-sm text-soft">Selbst 15 Punkte reichen nicht – plane mehrere gute Ergebnisse ein.</div>`
-      : p <= 0 ? `<div class="text-pos font-semibold">Schon sicher!</div><div class="text-sm text-soft">Du erreichst den Schnitt mit jedem Ergebnis.</div>`
-      : `<div class="text-sm text-mute">Du brauchst mindestens</div><div class="text-4xl font-bold tracking-tight text-accent">${p} Punkte</div>`;
+    let need = null;
+    for (let p = 0; p <= 15; p++) if (avgWith(p) >= target - 1e-9) { need = p; break; }
+    html = need == null ? `<div class="text-neg font-semibold">Mit einer Arbeit nicht mehr erreichbar.</div><div class="text-sm text-soft">Selbst 15 Punkte reichen nicht – plane mehrere gute Ergebnisse ein.</div>`
+      : need === 0 ? `<div class="text-pos font-semibold">Schon sicher!</div><div class="text-sm text-soft">Du erreichst den Schnitt mit jedem Ergebnis.</div>`
+      : `<div class="text-sm text-mute">Du brauchst mindestens</div><div class="text-4xl font-bold tracking-tight text-accent">${need} Punkte</div>`;
   } else {
-    const n = Math.floor(need * 100) / 100;
-    html = n < 1 ? `<div class="text-neg font-semibold">Mit einer Arbeit nicht mehr erreichbar.</div><div class="text-sm text-soft">Selbst eine 1,0 reicht nicht – plane mehrere gute Noten ein.</div>`
-      : n >= 6 ? `<div class="text-pos font-semibold">Schon sicher!</div><div class="text-sm text-soft">Du erreichst den Schnitt mit jeder Note.</div>`
-      : `<div class="text-sm text-mute">Du brauchst höchstens eine</div><div class="text-4xl font-bold tracking-tight text-accent">${numDE(n, 2)}</div>`;
+    let need = null;
+    for (let i = 600; i >= 100; i--) if (avgWith(i / 100) <= target + 1e-9) { need = i / 100; break; }
+    html = need == null ? `<div class="text-neg font-semibold">Mit einer Arbeit nicht mehr erreichbar.</div><div class="text-sm text-soft">Selbst eine 1,0 reicht nicht – plane mehrere gute Noten ein.</div>`
+      : need >= 6 ? `<div class="text-pos font-semibold">Schon sicher!</div><div class="text-sm text-soft">Du erreichst den Schnitt mit jeder Note.</div>`
+      : `<div class="text-sm text-mute">Du brauchst höchstens eine</div><div class="text-4xl font-bold tracking-tight text-accent">${numDE(need, 2)}</div>`;
   }
   out.innerHTML = html;
 }
@@ -2476,6 +2560,16 @@ const actions = {
     const y = schoolYear(); if (!y) return openYearModal(null);
     if (!subjectsOf(y.id).length) return openSubjectModal(null, '', () => openGradeModal(null));
     openGradeModal(null, { subject: d.subject });
+  },
+  'part-add': () => {
+    modalForm.querySelector('[data-parts]').insertAdjacentHTML('beforeend', partRow({ id: 'p' + uid(), name: '', pct: '' }));
+    modalForm.querySelector('[data-parts] [data-part]:last-child input[name="partName"]').focus();
+    syncPartsSum();
+  },
+  'part-del': (d, el) => {
+    if (modalForm.querySelectorAll('[data-part]').length <= 1) { alert('Ein Fach braucht mindestens einen Bereich.'); return; }
+    el.closest('[data-part]').remove();
+    syncPartsSum();
   },
   'new-subject': () => { if (!schoolYear()) return openYearModal(null); openSubjectModal(null); },
   'edit-subject': d => { const x = byId(db.subjects, d.id); if (x) openSubjectModal(x); },
