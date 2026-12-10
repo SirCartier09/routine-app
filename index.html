@@ -209,7 +209,7 @@
 const STORAGE_KEY = 'routine-app-data';
 const UI_KEY = 'routine-app-ui';
 const SCHEMA_VERSION = 4;
-const LIST_KEYS = ['goals', 'entries', 'accounts', 'transactions', 'recurring', 'schoolYears', 'grades', 'exams', 'notes', 'todos', 'habits', 'routines', 'reviews'];
+const LIST_KEYS = ['goals', 'entries', 'accounts', 'transactions', 'recurring', 'schoolYears', 'subjects', 'grades', 'exams', 'notes', 'todos', 'habits', 'routines', 'reviews'];
 
 const defaults = () => ({
   version: SCHEMA_VERSION,
@@ -221,6 +221,7 @@ const defaults = () => ({
   transactions: [],   // { id, accountId, type: 'income'|'expense', amount, category, date, note, createdAt, recurringId? }
   recurring: [],      // { id, type, amount, category, accountId, freq: 'weekly'|'monthly'|'quarterly'|'yearly', start, end, note, skips: [], createdAt }
   schoolYears: [],    // { id, name, current, system: 'grades' (Noten 1–6) | 'points' (Kursstufe 0–15), createdAt }
+  subjects: [],       // { id, yearId, name, weight (Gewichtung im Gesamtschnitt), createdAt }
   grades: [],         // { id, yearId, subject, grade, weight, label, date, createdAt }
   exams: [],          // { id, yearId, subject, title, date, time, createdAt }
   notes: [],          // { id, title, body, subject, createdAt, updatedAt }
@@ -254,6 +255,16 @@ function migrate(d) {
   });
   // v3 → v4: Notensystem pro Schuljahr, Gewohnheiten, Routinen
   out.schoolYears.forEach(y => { if (!y.system) y.system = 'grades'; });
+  // Fächer als eigene Einträge (mit Gewichtung) – bestehende Noten bekommen ihr Fach automatisch
+  const seenSub = new Set();
+  out.subjects = out.subjects.filter(x => { const k = x.yearId + '|' + x.name; if (seenSub.has(k)) return false; seenSub.add(k); return true; });
+  out.subjects.forEach(x => { if (!(Number(x.weight) > 0)) x.weight = 1; });
+  out.grades.forEach(g => {
+    const k = g.yearId + '|' + g.subject;
+    if (!g.subject || seenSub.has(k)) return;
+    seenSub.add(k);
+    out.subjects.push({ id: subjectId(g.yearId, g.subject), yearId: g.yearId, name: g.subject, weight: 1, createdAt: Date.now() });
+  });
   out.habits.forEach(h => {
     if (!Array.isArray(h.log)) h.log = [];
     if (!Array.isArray(h.days)) h.days = [];
@@ -300,6 +311,7 @@ function save(silent) {
 }
 
 /* ===================== HELFER ===================== */
+function subjectId(yearId, name) { return 's-' + yearId + '-' + name; }   // feste ID → keine Duplikate beim Sync
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function pad(n) { return String(n).padStart(2, '0'); }
 function iso(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
@@ -659,24 +671,32 @@ function gradeAvg(list) {
   const w = list.reduce((s, g) => s + weightOf(g), 0);
   return w ? list.reduce((s, g) => s + Number(g.grade) * weightOf(g), 0) / w : null;
 }
-const allSubjects = () => [...new Set([...db.grades, ...db.notes, ...db.todos, ...db.exams].map(x => x.subject).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
+const allSubjects = () => [...new Set([...db.subjects.map(x => ({ subject: x.name })), ...db.grades, ...db.notes, ...db.todos, ...db.exams].map(x => x.subject).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
 const subjectList = () => `<datalist id="subj-list">${allSubjects().map(s => `<option value="${esc(s)}">`).join('')}</datalist>`;
+const subjectWeight = x => Number(x.weight) > 0 ? Number(x.weight) : 1;
+const findSubject = (yearId, name) => db.subjects.find(x => x.yearId === yearId && x.name === name);
 function subjectsOf(yearId) {
-  const map = {};
-  db.grades.filter(g => g.yearId === yearId).forEach(g => (map[g.subject] ||= []).push(g));
-  return Object.entries(map)
-    .sort((a, b) => a[0].localeCompare(b[0], 'de'))
-    .map(([name, grades]) => ({ name, grades: grades.sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.createdAt - b.createdAt), avg: gradeAvg(grades) }));
+  return db.subjects.filter(x => x.yearId === yearId)
+    .sort((a, b) => a.name.localeCompare(b.name, 'de'))
+    .map(x => {
+      const grades = db.grades.filter(g => g.yearId === yearId && g.subject === x.name)
+        .sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.createdAt - b.createdAt);
+      return { id: x.id, name: x.name, weight: subjectWeight(x), grades, avg: gradeAvg(grades) };
+    });
 }
-const yearAverage = yearId => { const a = subjectsOf(yearId).map(s => s.avg).filter(v => v != null); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; };
+// Gesamtschnitt: Fachschnitte, gewichtet mit der Fach-Gewichtung
+function weightedMean(list) {
+  const w = list.reduce((s, x) => s + x.w, 0);
+  return w ? list.reduce((s, x) => s + x.v * x.w, 0) / w : null;
+}
+const yearAverage = yearId => weightedMean(subjectsOf(yearId).filter(s => s.avg != null).map(s => ({ v: s.avg, w: s.weight })));
 // Verlauf des Gesamtschnitts nach jeder neuen Note
 function yearAverageTimeline(yearId) {
   const list = db.grades.filter(g => g.yearId === yearId).sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.createdAt - b.createdAt);
   const bySub = {};
   return list.map(g => {
     (bySub[g.subject] ||= []).push(g);
-    const avgs = Object.values(bySub).map(gradeAvg);
-    const v = avgs.reduce((a, b) => a + b, 0) / avgs.length;
+    const v = weightedMean(Object.entries(bySub).map(([name, gs]) => ({ v: gradeAvg(gs), w: subjectWeight(findSubject(yearId, name) || {}) })));
     return { y: v, label: g.date ? fmt.dm(fromIso(g.date)) : '', sub: `${g.subject}: ${fmtG(g.grade)}` };
   });
 }
@@ -1333,7 +1353,8 @@ function viewSchool() {
   const tab = ui.schoolTab || 'grades';
   const y = schoolYear();
   const btn = {
-    grades: y ? `<button data-action="new-grade" class="btn-primary">${icon('plus')} ${sysOf(y).higherBetter ? 'Punkte' : 'Note'}</button>` : '',
+    grades: y ? `<button data-action="new-subject" class="btn-ghost">${icon('plus')} Fach</button>
+      ${subjectsOf(y.id).length ? `<button data-action="new-grade" class="btn-primary">${icon('plus')} ${sysOf(y).higherBetter ? 'Punkte' : 'Note'}</button>` : ''}` : '',
     exams: `<button data-action="new-exam" class="btn-primary">${icon('plus')} Prüfung</button>`,
     notes: `<button data-action="new-note" class="btn-primary">${icon('plus')} Notiz</button>`,
     todos: `<button data-action="new-todo" class="btn-primary">${icon('plus')} Aufgabe</button>`,
@@ -1365,7 +1386,7 @@ function viewGrades(y) {
     <div class="card-hero">
       <div class="text-[11px] font-semibold uppercase tracking-[0.1em] text-white/50">Gesamtschnitt</div>
       <div class="glow-text mt-2 text-6xl font-bold tracking-tight">${total == null ? '–' : cnt(total, sys.dec === 1 ? 'd1' : 'd2')}</div>
-      <div class="mt-1 text-white/60">${sys.higherBetter ? (total == null ? 'Punkte' : `Punkte · ≈ Note ${numDE(pointsToGrade(total), 1)}`) : 'Durchschnitt aller Fächer'}</div>
+      <div class="mt-1 text-white/60">${sys.higherBetter ? (total == null ? 'Punkte' : `Punkte · ≈ Note ${numDE(pointsToGrade(total), 1)}`) : 'Durchschnitt aller Fächer'} · gewichtet</div>
       <div class="mt-5 grid grid-cols-2 gap-3 text-sm">
         <div class="rounded-2xl bg-white/[0.07] p-3"><div class="text-white/50">Fächer</div><div class="num text-xl font-semibold">${subs.length}</div></div>
         <div class="rounded-2xl bg-white/[0.07] p-3"><div class="text-white/50">${sys.higherBetter ? 'Ergebnisse' : 'Noten'}</div><div class="num text-xl font-semibold">${count}</div></div>
@@ -1384,15 +1405,22 @@ function viewGrades(y) {
 
   ${subs.length
     ? `<div class="mt-5 grid gap-5 md:grid-cols-2">${subs.map(s => subjectCard(s, sys)).join('')}</div>`
-    : `<div class="mt-5">${empty(`Noch keine ${sys.higherBetter ? 'Punkte' : 'Noten'} in diesem Schuljahr.`, `<button data-action="new-grade" class="btn-primary">${icon('plus')} Ersten Eintrag hinzufügen</button>`)}</div>`}`;
+    : `<div class="mt-5">${empty('Lege zuerst deine Fächer an – mit ihrer Gewichtung im Gesamtschnitt. Danach trägst du die Noten direkt im Fach ein.', `<button data-action="new-subject" class="btn-primary">${icon('plus')} Fach anlegen</button>`)}</div>`}`;
 }
 
 function subjectCard(s, sys) {
   return `
-  <div class="card">
+  <div class="card group">
     <div class="flex items-start justify-between gap-3">
       <div class="min-w-0">
-        <div class="eyebrow">Fach</div>
+        <div class="flex items-center gap-2">
+          <span class="eyebrow">Fach</span>
+          <span class="badge bg-accent/10 !px-2 !py-0 text-[11px] text-accent" title="Gewichtung im Gesamtschnitt">×${fmtG(s.weight)}</span>
+          <span class="flex gap-0.5 md:opacity-0 md:group-hover:opacity-100">
+            <button data-action="edit-subject" data-id="${esc(s.id)}" class="icon-btn !h-6 !w-6" aria-label="Fach bearbeiten">${icon('edit', 'h-3 w-3')}</button>
+            <button data-action="del-subject" data-id="${esc(s.id)}" class="icon-btn !h-6 !w-6 hover:!text-neg" aria-label="Fach löschen">${icon('trash', 'h-3 w-3')}</button>
+          </span>
+        </div>
         <h3 class="mt-1 break-words text-xl font-semibold tracking-tight">${esc(s.name)}</h3>
       </div>
       <div class="shrink-0 text-right">
@@ -1401,12 +1429,13 @@ function subjectCard(s, sys) {
       </div>
     </div>
     ${s.grades.length >= 2 ? `<div class="mt-4">${areaChart({ points: s.grades.map(g => ({ y: Number(g.grade), label: '', tip: `${fmtG(g.grade)} ${sys.higherBetter ? 'P.' : ''}`, sub: g.label || (g.date ? fmt.short(fromIso(g.date)) : '') })), height: 54, color: 'var(--accent)', invert: !sys.higherBetter, domain: sys.higherBetter ? [0, 15] : [1, 6], axis: false })}</div>` : ''}
+    ${s.grades.length ? '' : `<p class="mt-3 text-[15px] text-mute">Noch keine ${sys.higherBetter ? 'Punkte' : 'Noten'}.</p>`}
     <ul class="mt-3 divide-y divide-black/[0.06]">
       ${s.grades.map(g => `
         <li class="group flex items-center gap-3 py-2.5">
           <div class="min-w-0 flex-1">
             <div class="truncate text-[15px]">${esc(g.label || (sys.higherBetter ? 'Ergebnis' : 'Note'))}</div>
-            <div class="text-[13px] text-soft">${g.date ? fmt.short(fromIso(g.date)) : ''}${weightOf(g) !== 1 ? ` · Gewichtung ${fmtG(weightOf(g))}` : ''}</div>
+            <div class="text-[13px] text-soft">${g.date ? fmt.short(fromIso(g.date)) : ''}${weightOf(g) !== 1 ? ` · zählt ${fmtG(weightOf(g))}-fach` : ''}</div>
           </div>
           <div class="flex shrink-0 gap-0.5 md:opacity-0 md:group-hover:opacity-100">
             <button data-action="edit-grade" data-id="${g.id}" class="icon-btn !h-7 !w-7" aria-label="Bearbeiten">${icon('edit', 'h-3.5 w-3.5')}</button>
@@ -1416,8 +1445,8 @@ function subjectCard(s, sys) {
         </li>`).join('')}
     </ul>
     <div class="mt-3 flex flex-wrap items-center gap-4">
-      <button data-action="new-grade" data-subject="${esc(s.name)}" class="btn-link">${icon('plus', 'h-3.5 w-3.5', 2)} Hinzufügen</button>
-      <button data-action="grade-calc" data-subject="${esc(s.name)}" class="btn-link">${icon('calc', 'h-3.5 w-3.5', 2)} Notenrechner</button>
+      <button data-action="new-grade" data-subject="${esc(s.name)}" class="btn-link">${icon('plus', 'h-3.5 w-3.5', 2)} ${sys.higherBetter ? 'Punkte' : 'Note'} eintragen</button>
+      ${s.grades.length ? `<button data-action="grade-calc" data-subject="${esc(s.name)}" class="btn-link">${icon('calc', 'h-3.5 w-3.5', 2)} Notenrechner</button>` : ''}
     </div>
   </div>`;
 }
@@ -1763,7 +1792,7 @@ function viewStats() {
       <div class="eyebrow">Schule</div><div class="mt-1 h-card">Notenentwicklung${y ? ' · ' + esc(y.name) : ''}</div>
       ${timeline.length >= 2
         ? `<div class="mt-6">${areaChart({ points: timeline.map(p => ({ ...p, tip: `Ø ${fmtAvg(p.y, sys)}` })), height: 180, color: 'var(--violet)', invert: !sys.higherBetter, domain: sys.higherBetter ? [0, 15] : [1, 6] })}</div>
-           <div class="mt-6 grid gap-2 sm:grid-cols-2">${subjectsOf(y.id).map(s => {
+           <div class="mt-6 grid gap-2 sm:grid-cols-2">${subjectsOf(y.id).filter(s => s.avg != null).map(s => {
              const p = sys.higherBetter ? s.avg / 15 : (6 - s.avg) / 5;
              return `<div class="flex items-center gap-3 text-sm"><span class="w-28 truncate">${esc(s.name)}</span><div class="h-1.5 flex-1 overflow-hidden rounded-full bg-black/[0.07]"><span class="block h-full rounded-full bg-gradient-to-r from-violet to-accent" style="width:${clamp(p, 0, 1) * 100}%"></span></div><span class="num w-10 text-right font-semibold ${gradeTone(s.avg, sys)}">${fmtAvg(s.avg, sys)}</span></div>`;
            }).join('')}</div>`
@@ -1985,33 +2014,52 @@ function openYearModal(year) {
   });
 }
 
+function openSubjectModal(sub, presetName = '', after = null) {
+  const y = sub ? db.schoolYears.find(x => x.id === sub.yearId) : schoolYear();
+  openModal(sub ? 'Fach bearbeiten' : 'Neues Fach', `
+    ${field('Fach', `<input name="name" class="input" required value="${esc(sub ? sub.name : presetName)}" placeholder="z. B. Mathematik" list="subj-list">${subjectList()}`)}
+    ${field('Gewichtung im Gesamtschnitt', `<input name="weight" class="input text-lg font-semibold" inputmode="decimal" required value="${sub ? fmtG(subjectWeight(sub)) : ''}" placeholder="z. B. 1 oder 2">`)}
+    <p class="-mt-2 text-xs text-soft">1 = zählt einfach, 2 = zählt doppelt (z. B. Hauptfach / Leistungsfach). Kannst du später jederzeit ändern.</p>
+  `, sub ? 'Speichern' : 'Fach anlegen', d => {
+    const name = d.name.trim(), weight = parseAmount(d.weight);
+    if (!name) return false;
+    if (!(weight > 0)) { alert('Bitte eine Gewichtung größer 0 eingeben (z. B. 1 oder 2).'); return false; }
+    const dup = findSubject(y.id, name);
+    if (dup && dup !== sub) { alert(`„${name}“ gibt es in diesem Schuljahr schon.`); return false; }
+    if (sub) {
+      if (sub.name !== name) db.grades.forEach(g => { if (g.yearId === sub.yearId && g.subject === sub.name) g.subject = name; });
+      Object.assign(sub, { name, weight: round2(weight) });
+    } else db.subjects.push({ id: subjectId(y.id, name), yearId: y.id, name, weight: round2(weight), createdAt: Date.now() });
+    commit();
+    if (after) setTimeout(after, 0);
+  });
+}
+
 function openGradeModal(grade, preset = {}) {
-  const y = schoolYear();
+  const y = grade ? db.schoolYears.find(x => x.id === grade.yearId) : schoolYear();
   const g = grade || { subject: preset.subject || '', grade: '', weight: 1, label: preset.label || '', date: preset.date || todayIso(), yearId: y.id, examId: preset.examId };
-  const sys = sysOf(db.schoolYears.find(x => x.id === g.yearId) || y);
+  const sys = sysOf(y);
+  const subs = subjectsOf(y.id);
   openModal(grade ? 'Eintrag bearbeiten' : (sys.higherBetter ? 'Neue Punkte' : 'Neue Note'), `
-    ${field('Fach', `<input name="subject" class="input" list="subj-list" required value="${esc(g.subject)}" placeholder="z. B. Mathematik">${subjectList()}`)}
+    ${field('Fach', `<select name="subject" class="input" required>${subs.map(x => `<option value="${esc(x.name)}" ${x.name === g.subject ? 'selected' : ''}>${esc(x.name)} (×${fmtG(x.weight)})</option>`).join('')}</select>`)}
     <div class="grid grid-cols-2 gap-3">
       ${field(sys.higherBetter ? 'Punkte (0–15)' : 'Note (1–6)', `<input name="grade" class="input text-lg font-semibold" inputmode="${sys.higherBetter ? 'numeric' : 'decimal'}" required value="${g.grade === '' ? '' : fmtG(g.grade)}" placeholder="${sys.ph}">`)}
-      ${field('Gewichtung', `<input name="weight" class="input" inputmode="decimal" value="${fmtG(weightOf(g))}">`)}
+      ${field('Zählt im Fach', `<input name="weight" class="input" inputmode="decimal" value="${fmtG(weightOf(g))}">`)}
     </div>
+    <p class="-mt-2 text-xs text-soft">„Zählt im Fach“: z. B. Klausur 2, mündlich 1.</p>
     ${field('Bezeichnung <span class="text-soft">(optional)</span>', `<input name="label" class="input" value="${esc(g.label)}" placeholder="z. B. Klausur 1, GFS, mündlich">`)}
-    <div class="grid grid-cols-2 gap-3">
-      ${field('Datum', `<input type="date" name="date" class="input" value="${g.date || ''}">`)}
-      ${field('Schuljahr', `<select name="yearId" class="input">${db.schoolYears.map(x => `<option value="${x.id}" ${x.id === g.yearId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`)}
-    </div>
+    ${field('Datum', `<input type="date" name="date" class="input" value="${g.date || ''}">`)}
   `, grade ? 'Speichern' : 'Hinzufügen', d => {
-    const subject = d.subject.trim(); if (!subject) return false;
-    const ys = sysOf(db.schoolYears.find(x => x.id === d.yearId));
-    const value = parseGrade(d.grade, ys);
-    if (isNaN(value)) { alert(ys.higherBetter ? 'Bitte ganze Punkte zwischen 0 und 15 eingeben.' : 'Bitte eine Note zwischen 1 und 6 eingeben (z. B. 2,5 oder 2-).'); return false; }
+    const subject = (d.subject || '').trim(); if (!subject) return false;
+    const value = parseGrade(d.grade, sys);
+    if (isNaN(value)) { alert(sys.higherBetter ? 'Bitte ganze Punkte zwischen 0 und 15 eingeben.' : 'Bitte eine Note zwischen 1 und 6 eingeben (z. B. 2,5 oder 2-).'); return false; }
     const w = parseAmount(d.weight);
-    const vals = { subject, grade: value, weight: w > 0 ? w : 1, label: d.label.trim(), date: d.date, yearId: d.yearId };
+    const vals = { subject, grade: value, weight: w > 0 ? w : 1, label: d.label.trim(), date: d.date, yearId: y.id };
     if (grade) Object.assign(grade, vals);
     else db.grades.push({ id: uid(), createdAt: Date.now(), examId: g.examId || null, ...vals });
-    ui.schoolYear = d.yearId;
+    ui.schoolYear = y.id;
     commit();
-    if (!grade && isGreat(value, ys)) setTimeout(() => celebrate(value, ys, subject), 250);
+    if (!grade && isGreat(value, sys)) setTimeout(() => celebrate(value, sys, subject), 250);
   });
 }
 
@@ -2420,10 +2468,25 @@ const actions = {
     if (!confirm(`Schuljahr „${y.name}“ löschen?${n ? `\n\n${n} Einträge dieses Jahres werden ebenfalls gelöscht.` : ''}`)) return;
     db.schoolYears = db.schoolYears.filter(x => x !== y);
     db.grades = db.grades.filter(g => g.yearId !== y.id);
+    db.subjects = db.subjects.filter(x => x.yearId !== y.id);
     ui.schoolYear = null;
     commit();
   },
-  'new-grade': d => { if (!schoolYear()) return openYearModal(null); openGradeModal(null, { subject: d.subject }); },
+  'new-grade': d => {
+    const y = schoolYear(); if (!y) return openYearModal(null);
+    if (!subjectsOf(y.id).length) return openSubjectModal(null, '', () => openGradeModal(null));
+    openGradeModal(null, { subject: d.subject });
+  },
+  'new-subject': () => { if (!schoolYear()) return openYearModal(null); openSubjectModal(null); },
+  'edit-subject': d => { const x = byId(db.subjects, d.id); if (x) openSubjectModal(x); },
+  'del-subject': d => {
+    const x = byId(db.subjects, d.id); if (!x) return;
+    const n = db.grades.filter(g => g.yearId === x.yearId && g.subject === x.name).length;
+    if (!confirm(`Fach „${x.name}“ löschen?${n ? `\n\n${n} Einträge in diesem Fach werden ebenfalls gelöscht.` : ''}`)) return;
+    db.subjects = db.subjects.filter(s => s !== x);
+    db.grades = db.grades.filter(g => !(g.yearId === x.yearId && g.subject === x.name));
+    commit();
+  },
   'edit-grade': d => { const g = byId(db.grades, d.id); if (g) openGradeModal(g); },
   'del-grade': d => { const g = byId(db.grades, d.id); if (g && confirm(`${fmtG(g.grade)} in ${g.subject} löschen?`)) { db.grades = db.grades.filter(x => x !== g); commit(); } },
   'grade-calc': d => openCalcModal(d.subject),
@@ -2440,7 +2503,9 @@ const actions = {
   'exam-grade': d => {
     const ex = byId(db.exams, d.id); if (!ex) return;
     if (!schoolYear()) return openYearModal(null);
-    openGradeModal(null, { subject: ex.subject, label: ex.title || 'Prüfung', date: ex.date, examId: ex.id });
+    const go = () => openGradeModal(null, { subject: ex.subject, label: ex.title || 'Prüfung', date: ex.date, examId: ex.id });
+    if (!findSubject(schoolYear().id, ex.subject)) return openSubjectModal(null, ex.subject, go);   // Fach fehlt → erst mit Gewichtung anlegen
+    go();
   },
   'new-note': () => openNoteModal(null),
   'edit-note': d => { const n = byId(db.notes, d.id); if (n) openNoteModal(n); },
@@ -2639,7 +2704,7 @@ window.RoutineApp = {
   // Daten aus der Cloud übernehmen (lokal sichern, aber keinen Upload auslösen)
   replaceData(data) { db = migrate(data); applyRecurring(); save(true); applyTheme(); render(); },
   isEmpty: d => !d.goals.length && !d.entries.length && !d.transactions.length && !d.recurring.length &&
-    !d.schoolYears.length && !d.notes.length && !d.todos.length && !d.exams.length &&
+    !d.schoolYears.length && !d.subjects.length && !d.notes.length && !d.todos.length && !d.exams.length &&
     !d.habits.length && !d.reviews.length && !d.routines.some(r => r.items.length) &&
     d.accounts.length <= 1 && !(Number(d.accounts[0]?.startBalance) || 0),
   modalOpen: () => !modal.classList.contains('hidden'),
